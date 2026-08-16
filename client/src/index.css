@@ -106,3 +106,333 @@
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 }
+
+@keyframes marquee {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 45s linear infinite;
+}
+
+/* Hero section animations */
+@keyframes colorShift {
+  0%, 100% {
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    filter: hue-rotate(0deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-section {
+  position: relative;
+  width: 100%;
+  animation: fadeIn 1.5s ease-in-out;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
+              0 0 100px rgba(59, 130, 246, 0.3),
+              0 0 150px rgba(59, 130, 246, 0.1);
+}
+
+.hero-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.hero-background video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  min-width: 100%;
+  min-height: 100%;
+  width: auto;
+  height: auto;
+  transform: translate(-50%, -50%);
+  object-fit: cover;
+  opacity: 0.8;
+  animation: colorShift 10s ease-in-out infinite;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Add shadows and transitions to interactive elements only */
+.card {
+  @apply shadow-md;
+  transition: all 0.3s ease-in-out;
+}
+
+.card:hover {
+  @apply shadow-xl;
+  transform: translateY(-2px);
+}
+
+.button {
+  @apply shadow-md;
+  transition: all 0.2s ease-in-out;
+}
+
+.button:hover {
+  @apply shadow-xl;
+  transform: translateY(-1px);
+}
+
+.button:active {
+  transform: translateY(0);
+  @apply shadow-sm;
+}
+
+.badge {
+  @apply shadow-sm;
+  transition: all 0.2s ease-in-out;
+}
+
+.badge:hover {
+  @apply shadow-md;
+}
+
+.dialog-content {
+  @apply shadow-2xl;
+  transition: all 0.3s ease-in-out;
+}
+
+/* Link hover effects */
+a {
+  transition: all 0.2s ease-in-out;
+}
+
+a:hover {
+  @apply shadow-sm;
+}
+
+/* Table rows */
+tr {
+  transition: all 0.2s ease-in-out;
+}
+
+tr:hover {
+  @apply shadow-sm;
+}
+
+/* List items */
+li {
+  transition: all 0.2s ease-in-out;
+}
+
+li:hover {
+  @apply shadow-sm;
+}
+
+/* Navigation elements */
+nav {
+  @apply shadow-md;
+  transition: all 0.3s ease-in-out;
+}
+
+nav:hover {
+  @apply shadow-lg;
+}
+
+/* Header elements */
+header {
+  @apply shadow-md;
+  transition: all 0.3s ease-in-out;
+}
+
+/* Footer elements */
+footer {
+  @apply shadow-lg;
+}
+
+/* Section elements */
+section {
+  transition: all 0.3s ease-in-out;
+}
+
+/* Form elements */
+form {
+  transition: all 0.3s ease-in-out;
+}
+
+/* Dropdown menus */
+.dropdown-menu {
+  @apply shadow-lg;
+  transition: all 0.2s ease-in-out;
+}
+
+/* Tooltip */
+.tooltip {
+  @apply shadow-lg;
+}
+
+/* Tabs */
+.tabs-trigger {
+  @apply shadow-sm;
+  transition: all 0.2s ease-in-out;
+}
+
+.tabs-trigger:hover {
+  @apply shadow-md;
+  transform: translateY(-1px);
+}
+
+/* Progress bars */
+.progress {
+  @apply shadow-sm;
+}
+
+/* Sliders */
+.slider {
+  @apply shadow-sm;
+}
+
+/* Checkboxes and radios */
+.checkbox, .radio {
+  @apply shadow-sm;
+  transition: all 0.2s ease-in-out;
+}
+
+.checkbox:hover, .radio:hover {
+  @apply shadow-md;
+}
+
+/* Switch/toggle */
+.switch {
+  @apply shadow-sm;
+  transition: all 0.2s ease-in-out;
+}
+
+.switch:hover {
+  @apply shadow-md;
+}
+
+/* Print Styles */
+@media print {
+  /* Hide non-printable elements */
+  .no-print,
+  button,
+  .fixed,
+  .sticky,
+  nav,
+  header,
+  footer,
+  aside,
+  .sidebar {
+    display: none !important;
+  }
+
+  /* Show dialog and its content */
+  [role="dialog"] {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  [role="dialog"] > div {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  /* Hide dialog header (DialogTitle and close button) */
+  [role="dialog"] > div > div:first-child {
+    display: none !important;
+  }
+
+  /* Ensure printable content is visible */
+  .printable-content,
+  [class*="Printable"] {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+  }
+
+  /* Reset body for printing */
+  body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Ensure cards print correctly */
+  .card,
+  [class*="Card"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    margin-bottom: 20px !important;
+  }
+
+  /* Ensure tables print correctly */
+  table {
+    width: 100% !important;
+    break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Avoid page breaks inside important content */
+  h1, h2, h3, h4, h5, h6 {
+    break-after: avoid;
+  }
+
+  /* Set page margins */
+  @page {
+    margin: 1cm;
+    size: A4;
+  }
+
+  /* Ensure text is readable */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+

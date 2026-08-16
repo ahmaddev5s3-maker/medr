@@ -52,8 +52,8 @@ const Navbar = () => {
   };
 
   return (
-    <header className="border-b bg-card">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+    <header className="border-b bg-card rounded-lg mx-4 mt-4">
+      <div className="flex items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
@@ -67,19 +67,17 @@ const Navbar = () => {
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="flex h-auto items-center gap-2 p-2">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4" />
-                    <div className="text-right">
-                      <p className="text-sm font-medium">{user.fullName}</p>
-                      <Badge className={`text-xs ${getRoleColor(user.role)}`}>
-                        {getRoleLabel(user.role)}
-                      </Badge>
-                    </div>
+                <div className="flex items-center gap-2 p-2 cursor-pointer hover:bg-accent rounded-lg transition-colors">
+                  <User className="h-4 w-4" />
+                  <div className="text-right">
+                    <p className="text-sm font-medium">{user.fullName}</p>
+                    <Badge className={`text-xs ${getRoleColor(user.role)}`}>
+                      {getRoleLabel(user.role)}
+                    </Badge>
                   </div>
-                </Button>
+                </div>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="center" className="w-56">
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">{user.fullName}</p>
@@ -104,7 +102,7 @@ const Navbar = () => {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={handleLogout}
+                  onSelect={handleLogout}
                   className="flex items-center gap-2 text-red-600"
                 >
                   <LogOut className="h-4 w-4" />

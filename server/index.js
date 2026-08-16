@@ -32,6 +32,7 @@ async function startServer() {
     app.use('/api/patient', require('./routes/patient'));
     app.use('/api/nurse', require('./routes/nurse'));
     app.use('/api/doctor', require('./routes/doctor'));
+    app.use('/api/appointments', require('./routes/appointments'));
 
     // Health check endpoint
     app.get('/api/health', (req, res) => {

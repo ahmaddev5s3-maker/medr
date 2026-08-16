@@ -1,7 +1,7 @@
 import PatientInfoCard from "@/components/dashboard/PatientInfoCard";
 import VitalsChart from "@/components/dashboard/VitalsChart";
 import PrescriptionNotes from "@/components/dashboard/PrescriptionNotes";
-import { mockPatient, mockVitals, mockPrescriptions } from "@/data/mockPatientData";
+import { mockPatient, mockVitals } from "@/data/mockPatientData";
 import { Activity } from "lucide-react";
 
 const Index = () => {
@@ -27,7 +27,7 @@ const Index = () => {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <PatientInfoCard patient={mockPatient} />
         <VitalsChart vitals={mockVitals} />
-        <PrescriptionNotes prescriptions={mockPrescriptions} />
+        <PrescriptionNotes />
       </main>
     </div>
   );

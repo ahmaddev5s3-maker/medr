@@ -124,6 +124,11 @@ async function checkTables() {
     
     console.log('Existing tables:', tableNames);
     
+    // Check and update appointments table if it exists
+    if (tableNames.includes('appointments')) {
+      await updateAppointmentsTable();
+    }
+    
     const missingTables = expectedTables.filter(table => !tableNames.includes(table));
     
     if (missingTables.length > 0) {
@@ -137,6 +142,50 @@ async function checkTables() {
   } catch (error) {
     console.error('Error checking tables:', error);
     return false;
+  }
+}
+
+// Update appointments table to add missing columns
+async function updateAppointmentsTable() {
+  try {
+    console.log('Checking appointments table structure...');
+    const [columns] = await pool.execute('DESCRIBE appointments');
+    const columnNames = columns.map(col => col.Field);
+    
+    console.log('Current columns:', columnNames);
+    
+    // Add missing columns
+    if (!columnNames.includes('confirmed_time')) {
+      console.log('Adding confirmed_time column...');
+      await pool.execute('ALTER TABLE appointments ADD COLUMN confirmed_time TIME');
+    }
+    
+    if (!columnNames.includes('confirmed_date')) {
+      console.log('Adding confirmed_date column...');
+      await pool.execute('ALTER TABLE appointments ADD COLUMN confirmed_date DATE');
+    }
+    
+    // Update status ENUM to include 'canceled'
+    const statusColumn = columns.find(col => col.Field === 'status');
+    if (statusColumn && !statusColumn.Type.includes('canceled')) {
+      console.log('Updating status ENUM to include canceled...');
+      await pool.execute("ALTER TABLE appointments MODIFY COLUMN status ENUM('pending', 'confirmed', 'rejected', 'canceled') DEFAULT 'pending'");
+    }
+    
+    // Create indexes if they don't exist
+    try {
+      await pool.execute('CREATE INDEX IF NOT EXISTS idx_appointments_doctor_id ON appointments(doctor_id)');
+      await pool.execute('CREATE INDEX IF NOT EXISTS idx_appointments_patient_id ON appointments(patient_id)');
+      await pool.execute('CREATE INDEX IF NOT EXISTS idx_appointments_status ON appointments(status)');
+      await pool.execute('CREATE INDEX IF NOT EXISTS idx_appointments_requested_date ON appointments(requested_date)');
+    } catch (indexError) {
+      console.log('Note: Some indexes might already exist');
+    }
+    
+    console.log('Appointments table updated successfully!');
+  } catch (error) {
+    console.error('Error updating appointments table:', error);
+    // Don't throw error, continue with existing table
   }
 }
 

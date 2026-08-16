@@ -27,6 +27,7 @@ router.get('/:doctorId/profile', async (req, res) => {
     }
     
     // Get doctor profile data
+    console.log('DEBUG: Loading doctor profile query');
     const profile = await dbAsync.get(
       'SELECT medical_id, specialization, certifications, gender FROM doctor_profiles WHERE user_id = ?',
       [doctorId]
@@ -136,7 +137,7 @@ router.put('/:doctorId/profile', async (req, res) => {
     
     // Update doctor profile
     const existingProfile = await dbAsync.get(
-      'SELECT profile_id FROM doctor_profiles WHERE user_id = ?',
+      'SELECT doctor_id FROM doctor_profiles WHERE user_id = ?',
       [doctorId]
     );
     
@@ -168,7 +169,7 @@ router.get('/:doctorId/notes', async (req, res) => {
     let notes = [];
     try {
       notes = await dbAsync.query(
-        `SELECT mn.*, p.full_name AS patient_name, d.full_name AS doctor_name
+        `SELECT mn.*, p.full_name AS patient_name, d.full_name AS doctor_name, d.role AS doctor_role
          FROM medical_notes mn
          LEFT JOIN users p ON mn.patient_id = p.user_id
          LEFT JOIN users d ON mn.doctor_id = d.user_id
@@ -185,7 +186,7 @@ router.get('/:doctorId/notes', async (req, res) => {
     }
     
     res.json(notes.map(note => ({
-      noteId: note.note_id,
+      noteId: note.id,
       patientId: note.patient_id,
       patientName: note.patient_name,
       content: note.note_text,
@@ -193,7 +194,7 @@ router.get('/:doctorId/notes', async (req, res) => {
       prescription: note.prescription,
       createdBy: note.doctor_name || `Doctor #${note.doctor_id}`,
       createdAt: note.created_at,
-      role: 'doctor'
+      role: note.doctor_role || 'doctor'
     })));
   } catch (error) {
     console.error('Error fetching medical notes:', error);
@@ -343,7 +344,7 @@ router.post('/:doctorId/patients', async (req, res) => {
 router.get('/:doctorId/integrations', async (req, res) => {
   try {
     const { doctorId } = req.params;
-    
+
     let integrations = [];
     try {
       integrations = await dbAsync.query(
@@ -355,17 +356,11 @@ router.get('/:doctorId/integrations', async (req, res) => {
         [doctorId]
       );
     } catch (error) {
-      if (error.code !== 'ER_BAD_FIELD_ERROR') {
-        throw error;
+      if (error.code === 'ER_NO_SUCH_TABLE' || error.code === 'ER_BAD_FIELD_ERROR') {
+        console.log('medical_integrations table does not exist yet, returning empty array');
+        return res.json([]);
       }
-
-      integrations = await dbAsync.query(
-        `SELECT mi.*
-         FROM medical_integrations mi
-         WHERE mi.doctor_id = ?
-         ORDER BY mi.created_at DESC`,
-        [doctorId]
-      );
+      throw error;
     }
     
     res.json(integrations.map(integration => ({
@@ -388,6 +383,19 @@ router.post('/:doctorId/integrations', async (req, res) => {
   try {
     const { doctorId } = req.params;
     const { title, description, patientId, patientName, status } = req.body;
+
+    // Check if table exists first
+    try {
+      await dbAsync.get('SELECT 1 FROM medical_integrations LIMIT 1');
+    } catch (error) {
+      if (error.code === 'ER_NO_SUCH_TABLE') {
+        return res.status(500).json({
+          error: 'medical_integrations table does not exist',
+          errorAr: 'جدول التكامل الطبي غير موجود'
+        });
+      }
+      throw error;
+    }
 
     if (!patientId) {
       return res.status(400).json({ error: 'patientId is required' });
@@ -419,6 +427,200 @@ router.post('/:doctorId/integrations', async (req, res) => {
   } catch (error) {
     console.error('Error adding medical integration:', error);
     res.status(500).json({ error: 'Failed to add medical integration' });
+  }
+});
+
+// Get all users by specialty
+router.get('/specialty/:specialization/users', async (req, res) => {
+  try {
+    const { specialization } = req.params;
+    
+    // Get doctors with this specialization
+    const doctors = await dbAsync.query(`
+      SELECT u.user_id, u.full_name, u.email, u.phone_number, d.specialization
+      FROM users u
+      JOIN doctor_profiles d ON u.user_id = d.user_id
+      WHERE d.specialization = ?
+      AND u.role = 'doctor'
+    `, [specialization]);
+    
+    // Get nurses in the same department (assuming department matches specialization)
+    const nurses = await dbAsync.query(`
+      SELECT u.user_id, u.full_name, u.email, u.phone_number, n.department
+      FROM users u
+      JOIN nurse_profiles n ON u.user_id = n.user_id
+      WHERE n.department = ?
+      AND u.role = 'nurse'
+    `, [specialization]);
+    
+    // Get patients assigned to doctors with this specialization
+    const patients = await dbAsync.query(`
+      SELECT DISTINCT u.user_id, u.full_name, u.email, u.phone_number
+      FROM users u
+      JOIN doctor_patient_assignment dpa ON u.user_id = dpa.patient_id
+      JOIN doctor_profiles dp ON dpa.doctor_id = dp.user_id
+      WHERE dp.specialization = ?
+      AND u.role = 'patient'
+    `, [specialization]);
+    
+    res.json({
+      doctors: doctors.map(doc => ({
+        id: doc.user_id,
+        name: doc.full_name,
+        email: doc.email,
+        phone: doc.phone_number,
+        specialization: doc.specialization
+      })),
+      nurses: nurses.map(nurse => ({
+        id: nurse.user_id,
+        name: nurse.full_name,
+        email: nurse.email,
+        phone: nurse.phone_number,
+        department: nurse.department
+      })),
+      patients: patients.map(patient => ({
+        id: patient.user_id,
+        name: patient.full_name,
+        email: patient.email,
+        phone: patient.phone_number
+      }))
+    });
+  } catch (error) {
+    console.error('Error fetching users by specialty:', error);
+    res.status(500).json({ error: 'Failed to fetch users by specialty' });
+  }
+});
+
+// Get all specializations
+router.get('/specializations', async (req, res) => {
+  try {
+    const specializations = await dbAsync.query(`
+      SELECT DISTINCT specialization 
+      FROM doctor_profiles 
+      WHERE specialization IS NOT NULL AND specialization != ''
+      ORDER BY specialization
+    `);
+    
+    res.json(specializations.map(s => s.specialization));
+  } catch (error) {
+    console.error('Error fetching specializations:', error);
+    res.status(500).json({ error: 'Failed to fetch specializations' });
+  }
+});
+
+// Get doctors recommended for a specific patient disease
+router.get('/recommended/:patientDisease', async (req, res) => {
+  try {
+    const { patientDisease } = req.params;
+    
+    console.log('Fetching recommended doctors for disease:', patientDisease);
+    
+    // Get specializations that treat this disease
+    const specializations = await dbAsync.query(`
+      SELECT DISTINCT specialization
+      FROM specialization_diseases
+      WHERE disease_value = ? OR disease_label = ?
+    `, [patientDisease, patientDisease]);
+    
+    console.log('Found specializations for disease:', specializations);
+    
+    if (specializations.length === 0) {
+      // If no specific specialization found, return all doctors
+      const allDoctors = await dbAsync.query(`
+        SELECT u.user_id as id, u.full_name as name, u.email, u.phone_number, dp.specialization
+        FROM users u
+        JOIN doctor_profiles dp ON u.user_id = dp.user_id
+        WHERE u.role = 'doctor'
+        ORDER BY u.full_name
+      `);
+      
+      return res.json({
+        recommended: [],
+        other: allDoctors
+      });
+    }
+    
+    const specializationNames = specializations.map(s => s.specialization);
+    
+    // Get doctors with matching specializations
+    const recommendedDoctors = await dbAsync.query(`
+      SELECT u.user_id as id, u.full_name as name, u.email, u.phone_number, dp.specialization
+      FROM users u
+      JOIN doctor_profiles dp ON u.user_id = dp.user_id
+      WHERE u.role = 'doctor' AND dp.specialization IN (${specializationNames.map(() => '?').join(',')})
+      ORDER BY u.full_name
+    `, specializationNames);
+    
+    // Get other doctors
+    const otherDoctors = await dbAsync.query(`
+      SELECT u.user_id as id, u.full_name as name, u.email, u.phone_number, dp.specialization
+      FROM users u
+      JOIN doctor_profiles dp ON u.user_id = dp.user_id
+      WHERE u.role = 'doctor' AND dp.specialization NOT IN (${specializationNames.map(() => '?').join(',')})
+      ORDER BY u.full_name
+    `, specializationNames);
+    
+    console.log('Recommended doctors:', recommendedDoctors.length);
+    console.log('Other doctors:', otherDoctors.length);
+    
+    res.json({
+      recommended: recommendedDoctors,
+      other: otherDoctors
+    });
+  } catch (error) {
+    console.error('Error fetching recommended doctors:', error);
+    res.status(500).json({ error: 'Failed to fetch recommended doctors' });
+  }
+});
+
+// Get diseases for a specific specialization
+router.get('/specialization/:specialization/diseases', async (req, res) => {
+  try {
+    const { specialization } = req.params;
+    
+    const diseases = await dbAsync.query(`
+      SELECT disease_value, disease_label 
+      FROM specialization_diseases 
+      WHERE specialization = ?
+      ORDER BY disease_label
+    `, [specialization]);
+    
+    res.json(diseases.map(d => ({
+      value: d.disease_value,
+      label: d.disease_label
+    })));
+  } catch (error) {
+    console.error('Error fetching diseases for specialization:', error);
+    res.status(500).json({ error: 'Failed to fetch diseases for specialization' });
+  }
+});
+
+// Update diseases for a specific specialization
+router.put('/specialization/:specialization/diseases', async (req, res) => {
+  try {
+    const { specialization } = req.params;
+    const { diseases } = req.body; // Array of { value, label }
+    
+    // Delete existing diseases for this specialization
+    await dbAsync.run(
+      'DELETE FROM specialization_diseases WHERE specialization = ?',
+      [specialization]
+    );
+    
+    // Insert new diseases
+    if (diseases && diseases.length > 0) {
+      const queries = diseases.map(disease => ({
+        sql: 'INSERT INTO specialization_diseases (specialization, disease_value, disease_label) VALUES (?, ?, ?)',
+        params: [specialization, disease.value, disease.label]
+      }));
+      
+      await dbAsync.transaction(queries);
+    }
+    
+    res.json({ message: 'Diseases updated successfully' });
+  } catch (error) {
+    console.error('Error updating diseases for specialization:', error);
+    res.status(500).json({ error: 'Failed to update diseases for specialization' });
   }
 });
 

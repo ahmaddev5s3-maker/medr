@@ -77,10 +77,12 @@ router.get('/:nurseId/profile', async (req, res) => {
       role: user.role,
       profileData: profile ? {
         medicalId: profile.medical_id,
+        specialization: profile.specialization,
         department: profile.department,
         certifications: profile.certifications,
         shift: profile.shift,
-        yearsExperience: profile.years_experience
+        yearsExperience: profile.years_experience,
+        gender: profile.gender
       } : null,
       labResults: labResults.map(result => ({
         resultId: result.result_id,
@@ -102,11 +104,11 @@ router.get('/:nurseId/profile', async (req, res) => {
 router.put('/:nurseId/profile', async (req, res) => {
   try {
     const { nurseId } = req.params;
-    const { fullName, email, phone, medicalId, department, certifications, shift, yearsExperience } = req.body;
+    const { fullName, email, phone, medicalId, specialization, department, certifications, shift, yearsExperience, gender } = req.body;
     
     console.log('Backend: Update nurse profile request for nurseId:', nurseId);
     console.log('Backend: Update data received:', {
-      fullName, email, phone, medicalId, department, certifications, shift, yearsExperience
+      fullName, email, phone, medicalId, specialization, department, certifications, shift, yearsExperience, gender
     });
     
     // Update user info
@@ -123,13 +125,13 @@ router.put('/:nurseId/profile', async (req, res) => {
     
     if (existingProfile) {
       await dbAsync.run(
-        'UPDATE nurse_profiles SET medical_id = ?, department = ?, certifications = ?, shift = ?, years_experience = ?, created_at = CURRENT_TIMESTAMP WHERE user_id = ?',
-        [medicalId || '', department || '', certifications || '', shift || '', yearsExperience || 0, nurseId]
+        'UPDATE nurse_profiles SET medical_id = ?, specialization = ?, department = ?, certifications = ?, shift = ?, years_experience = ?, gender = ?, created_at = CURRENT_TIMESTAMP WHERE user_id = ?',
+        [medicalId || '', specialization || '', department || '', certifications || '', shift || '', yearsExperience || 0, gender || 'Not specified', nurseId]
       );
     } else {
       await dbAsync.run(
-        'INSERT INTO nurse_profiles (user_id, medical_id, department, certifications, shift, years_experience, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
-        [nurseId, medicalId || '', department || '', certifications || '', shift || '', yearsExperience || 0]
+        'INSERT INTO nurse_profiles (user_id, medical_id, specialization, department, certifications, shift, years_experience, gender, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+        [nurseId, medicalId || '', specialization || '', department || '', certifications || '', shift || '', yearsExperience || 0, gender || 'Not specified']
       );
     }
     
@@ -323,6 +325,80 @@ router.delete('/:nurseId/lab-results/:resultId', async (req, res) => {
   } catch (error) {
     console.error('Error deleting lab result:', error);
     res.status(500).json({ error: 'Failed to delete lab result' });
+  }
+});
+
+// Get medical notes for nurse
+router.get('/:nurseId/notes', async (req, res) => {
+  try {
+    const { nurseId } = req.params;
+    
+    let notes = [];
+    try {
+      notes = await dbAsync.query(
+        `SELECT mn.*, u.full_name AS doctor_name, p.full_name AS patient_name, u.role AS doctor_role
+         FROM medical_notes mn
+         LEFT JOIN users u ON mn.doctor_id = u.user_id
+         LEFT JOIN users p ON mn.patient_id = p.user_id
+         WHERE mn.doctor_id = ?
+         ORDER BY mn.created_at DESC`,
+        [nurseId]
+      );
+    } catch (error) {
+      console.warn('medical_notes table does not exist yet, returning empty notes list');
+    }
+    
+    res.json(notes.map(note => ({
+      id: note.id,
+      patientId: note.patient_id,
+      patientName: note.patient_name,
+      content: note.note_text,
+      diagnosis: note.diagnosis,
+      prescription: note.prescription,
+      createdBy: note.doctor_name || `Nurse #${nurseId}`,
+      createdAt: note.created_at,
+      role: note.doctor_role || 'nurse'
+    })));
+  } catch (error) {
+    console.error('Error fetching medical notes:', error);
+    res.status(500).json({ error: 'Failed to fetch medical notes' });
+  }
+});
+
+// Add medical note for nurse
+router.post('/:nurseId/notes', async (req, res) => {
+  try {
+    const { nurseId } = req.params;
+    const { content, diagnosis, prescription, patientId } = req.body;
+
+    if (!patientId) {
+      return res.status(400).json({ error: 'patientId is required' });
+    }
+    
+    const tableExists = await dbAsync.get(
+      `SELECT COUNT(*) AS count
+       FROM information_schema.tables
+       WHERE table_schema = DATABASE() AND table_name = 'medical_notes'`
+    );
+
+    if (!tableExists?.count) {
+      return res.status(500).json({
+        error: 'medical_notes table does not exist. Run the notes migration first.'
+      });
+    }
+
+    const result = await dbAsync.run(
+      'INSERT INTO medical_notes (patient_id, doctor_id, note_text, diagnosis, prescription) VALUES (?, ?, ?, ?, ?)',
+      [patientId, nurseId, content, diagnosis || null, prescription || null]
+    );
+    
+    res.json({ 
+      message: 'Medical note added successfully',
+      noteId: result.id
+    });
+  } catch (error) {
+    console.error('Error adding medical note:', error);
+    res.status(500).json({ error: 'Failed to add medical note' });
   }
 });
 

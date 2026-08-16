@@ -187,7 +187,7 @@ const PatientRecord = () => {
       <header className="border-b bg-card">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link to={user?.role === "nurse" ? "/nurse_profile" : "/doctor"}>
+            <Link to={user?.role === "nurse" ? "/nurse_profile" : "/"}>
               <Button variant="ghost" size="icon">
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -257,47 +257,8 @@ const PatientRecord = () => {
 
         {chartVitals.length > 0 && <VitalsChart vitals={chartVitals} />}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>آخر سجلات العلامات الحيوية</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {vitals.map((vital) => (
-                <div key={vital.vitalId} className="p-4 border rounded-lg flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">
-                      BP {vital.bloodPressure} | HR {vital.heartRate || "-"} | Temp {vital.temperature || "-"}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      RR {vital.respiratoryRate || "-"} | O2 {vital.oxygenSaturation || "-"} | W {vital.weight || "-"} | H {vital.height || "-"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{new Date(vital.recordedAt).toLocaleString()}</p>
-                  </div>
-                  {canManageVitals && (
-                    <Button variant="outline" size="sm" onClick={() => {
-                      setEditingVitalId(vital.vitalId);
-                      setVitalForm({
-                        temperature: vital.temperature || "",
-                        bloodPressure: vital.bloodPressure || "",
-                        heartRate: vital.heartRate || "",
-                        respiratoryRate: vital.respiratoryRate || "",
-                        oxygenSaturation: vital.oxygenSaturation || "",
-                      });
-                    }}>
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              ))}
-              {vitals.length === 0 && (
-                <p className="text-muted-foreground">لا توجد علامات حيوية مسجلة لهذا المريض بعد.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
 
-        <PrescriptionNotes prescriptions={mockPrescriptions} />
+        <PrescriptionNotes patientId={patientId} />
       </main>
     </div>
   );

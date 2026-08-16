@@ -143,6 +143,617 @@ you can find out the database tables in database for med.txt ,
 
 
 CREATE TABLE doctor_profiles (
+    doctor_id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    user_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    medical_id VARCHAR(50),
+    specialization VARCHAR(100),
+    certifications TEXT
+);
+
+
+
+ALTER TABLE lab_results
+ADD COLUMN added_by_nurse_id INTEGER REFERENCES nurse_profiles(nurse_id);
+
+
+
+
+CREATE TABLE nurse_profiles (
+    nurse_id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    medical_id VARCHAR(50),
+    department VARCHAR(100),       -- القسم (مثلاً: الطوارئ، العناية المركزة)
+    certifications TEXT,           -- شهادات أو تدريبات
+    shift VARCHAR(20),             -- دوام (صباحي / مسائي / ليلي)
+    years_experience INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+
+drop table nurse_profiles;
+drop table doctor_profiles;
+drop table patient_profiles;
+
+DROP TABLE users;
+
+
+CREATE TABLE users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role ENUM('doctor', 'patient', 'admin', 'nurse') NOT NULL,
+    phone_number VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+
+
+
+CREATE TABLE patient_profiles (
+    profile_id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    user_id INTEGER UNIQUE,
+    birth_date DATE,
+    gender VARCHAR(10),
+    blood_type VARCHAR(5),
+    chronic_diseases TEXT,
+    age INTEGER,
+    weight REAL,
+    height REAL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+
+
+CREATE TABLE doctor_profiles (
+    doctor_id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    user_id INTEGER UNIQUE,
+    medical_id VARCHAR(50),
+    specialization VARCHAR(100),
+    certifications TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE nurse_profiles (
+    nurse_id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    user_id INTEGER UNIQUE,
+    medical_id VARCHAR(50),
+    department VARCHAR(100),
+    certifications TEXT,
+    shift VARCHAR(20),
+    years_experience INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+DELIMITER $$
+
+CREATE TRIGGER auto_create_profile
+AFTER INSERT ON users
+FOR EACH ROW
+BEGIN
+    -- Patient
+    IF NEW.role = 'patient' THEN
+        INSERT INTO patient_profiles (user_id)
+        VALUES (NEW.user_id);
+    END IF;
+
+    -- Doctor
+    IF NEW.role = 'doctor' THEN
+        INSERT INTO doctor_profiles (user_id, medical_id, specialization)
+        VALUES (NEW.user_id, NULL, NULL);
+    END IF;
+
+    -- Nurse
+    IF NEW.role = 'nurse' THEN
+        INSERT INTO nurse_profiles (user_id, department, shift)
+        VALUES (NEW.user_id, NULL, NULL);
+    END IF;
+END$$
+
+DELIMITER ;
+
+
+
+
+
+
+
+
+
+
+
+drop table doctor_profiles
+
+CREATE TABLE doctor_profiles (
+  profile_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  medical_id VARCHAR(100) DEFAULT '',
+  specialization VARCHAR(255) DEFAULT '',
+  certifications TEXT,
+  gender VARCHAR(50) DEFAULT 'Not specified',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_doctor_profiles_user
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE
+);
+
+
+ALTER TABLE medical_reports
+  ADD COLUMN title VARCHAR(255) DEFAULT 'Medical Report',
+  ADD COLUMN recommendations TEXT NULL;
+
+
+
+
+drop table medical_notes
+
+CREATE TABLE MedicalNotes (
+    note_id INT PRIMARY KEY AUTO_INCREMENT,
+    patient_id INT NOT NULL,
+    doctor_id INT,
+    note_text TEXT NOT NULL,
+    diagnosis VARCHAR(255),
+    prescription TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    
+);
+
+
+
+
+use med_ttt;
+ALTER TABLE Medical_notes
+ADD CONSTRAINT fk_patient
+FOREIGN KEY (patient_id) REFERENCES patient_profiles(user_id);
+
+
+ALTER TABLE Medical_notes ADD CONSTRAINT fk_doctor FOREIGN KEY (doctor_id) REFERENCES doctor_profiles(user_id);
+
+
+
+
+
+
+
+
+
+
+ALTER TABLE medical_integrations
+  ADD COLUMN patient_id INT NULL AFTER doctor_id,
+  ADD CONSTRAINT fk_medical_integrations_patient
+    FOREIGN KEY (patient_id) REFERENCES users(user_id)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE;
+
+
+
+
+
+
+
+
+UPDATE medical_integrations
+SET patient_id = 1
+WHERE patient_id IS NULL;
+
+ALTER TABLE medical_integrations
+  MODIFY COLUMN patient_id INT NOT NULL;
+
+
+
+
+
+
+
+CREATE TABLE VitalSigns (
+    vital_id INT PRIMARY KEY AUTO_INCREMENT,
+    patient_id INT NOT NULL,
+    temperature DECIMAL(4,1),
+    blood_pressure VARCHAR(20),
+    heart_rate INT,
+    respiratory_rate INT,
+    oxygen_saturation DECIMAL(5,2),
+    weight DECIMAL(5,2),
+    height DECIMAL(5,2),
+    recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (patient_id) REFERENCES patient_profiles(profile_id)
+);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    patient_id INT NOT NULL,
+    patient_name VARCHAR(255) NOT NULL,
+    doctor_id INT NOT NULL,
+    doctor_name VARCHAR(255) NOT NULL,
+    requested_date DATE NOT NULL,
+    description TEXT,
+    status ENUM('pending', 'confirmed', 'rejected','canceled') DEFAULT 'pending',
+    confirmed_time TIME,
+    confirmed_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_appointments_patient
+        FOREIGN KEY (patient_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_appointments_doctor
+        FOREIGN KEY (doctor_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_appointments_doctor_id
+ON appointments (doctor_id);
+
+CREATE INDEX idx_appointments_patient_id
+ON appointments (patient_id);
+
+CREATE INDEX idx_appointments_status
+ON appointments (status);
+
+CREATE INDEX idx_appointments_requested_date
+ON appointments (requested_date);
+
+-- Table for specialization-disease associations (editable by doctors)
+CREATE TABLE IF NOT EXISTS specialization_diseases (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    specialization VARCHAR(100) NOT NULL,
+    disease_value VARCHAR(100) NOT NULL,
+    disease_label VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_specialization_disease (specialization, disease_value)
+);
+
+CREATE INDEX idx_specialization_diseases_specialization
+ON specialization_diseases (specialization);
+
+-- Insert default specialization-disease associations
+INSERT INTO specialization_diseases (specialization, disease_value, disease_label) VALUES
+-- Cardiology
+('أمراض القلب', 'diabetes', 'السكري'),
+('أمراض القلب', 'hypertension', 'ضغط الدم المرتفع'),
+('أمراض القلب', 'heart_disease', 'أمراض القلب'),
+('أمراض القلب', 'heart_failure', 'قصور القلب'),
+('أمراض القلب', 'arrhythmia', 'اضطراب النبض'),
+('أمراض القلب', 'coronary_artery_disease', 'تصلب الشرايين'),
+('أمراض القلب', 'angina', 'الذبحة الصدرية'),
+('أمراض القلب', 'myocardial_infarction', 'احتشاء عضلة القلب'),
+-- Endocrinology
+('الغدد الصماء', 'diabetes', 'السكري'),
+('الغدد الصماء', 'thyroid_disorder', 'اضطرابات الغدة الدرقية'),
+('الغدد الصماء', 'hypothyroidism', 'قصور الغدة الدرقية'),
+('الغدد الصماء', 'hyperthyroidism', 'فرط نشاط الغدة الدرقية'),
+('الغدد الصماء', 'obesity', 'السمنة'),
+('الغدد الصماء', 'metabolic_syndrome', 'متلازمة التمثيل الغذائي'),
+-- Gastroenterology
+('الجهاز الهضمي', 'liver_disease', 'أمراض الكبد'),
+('الجهاز الهضمي', 'hepatitis', 'التهاب الكبد'),
+('الجهاز الهضمي', 'hepatitis_b', 'التهاب الكبد ب'),
+('الجهاز الهضمي', 'hepatitis_c', 'التهاب الكبد ج'),
+('الجهاز الهضمي', 'cirrhosis', 'تليف الكبد'),
+('الجهاز الهضمي', 'ibs', 'متلازمة القولون العصبي'),
+('الجهاز الهضمي', 'crohns', 'مرض كرون'),
+('الجهاز الهضمي', 'ulcerative_colitis', 'التهاب القولون التقرحي'),
+('الجهاز الهضمي', 'gerd', 'ارتجاع المريء'),
+('الجهاز الهضمي', 'gastritis', 'التهاب المعدة'),
+('الجهاز الهضمي', 'peptic_ulcer', 'قرحة المعدة'),
+-- Respiratory
+('الجهاز التنفسي', 'asthma', 'الربو'),
+('الجهاز التنفسي', 'copd', 'الانسداد الرئوي المزمن (COPD)'),
+('الجهاز التنفسي', 'pulmonary_fibrosis', 'تليف الرئة'),
+('الجهاز التنفسي', 'sleep_apnea', 'توقف التنفس أثناء النوم'),
+-- Neurology
+('الأعصاب', 'epilepsy', 'الصرع'),
+('الأعصاب', 'stroke', 'الجلطة الدماغية'),
+('الأعصاب', 'migraine', 'الصداع النصفي'),
+('الأعصاب', 'parkinsons', 'مرض باركنسون'),
+('الأعصاب', 'multiple_sclerosis', 'التصلب المتعدد'),
+('الأعصاب', 'alzheimers', 'مرض الزهايمر'),
+-- General Surgery
+('الجراحة العامة', 'appendicitis', 'التهاب الزائدة الدودية'),
+('الجراحة العامة', 'hernia', 'الفتق'),
+('الجراحة العامة', 'gallstones', 'حصوات المرارة'),
+-- Pediatrics
+('طب الأطفال', 'asthma', 'الربو'),
+('طب الأطفال', 'diabetes', 'السكري'),
+('طب الأطفال', 'epilepsy', 'الصرع'),
+-- Gynecology
+('النساء والتوليد', 'pcos', 'متلازمة تكيس المبايض'),
+('النساء والتوليد', 'endometriosis', 'التهاب بطانة الرحم'),
+('النساء والتوليد', 'fibroids', 'الأورام الليفية الرحمية'),
+('النساء والتوليد', 'menopause', 'سن اليأس'),
+-- Orthopedics
+('العظام', 'osteoporosis', 'هشاشة العظام'),
+('العظام', 'scoliosis', 'الجنف'),
+('العظام', 'herniated_disc', 'انزلاق غضروفي'),
+('العظام', 'arthritis', 'التهاب المفاصل'),
+('العظام', 'rheumatoid_arthritis', 'التهاب المفاصل الروماتويدي'),
+('العظام', 'osteoarthritis', 'خشونة المفاصل'),
+('العظام', 'lupus', 'الذئبة الحمامية'),
+('العظام', 'gout', 'النقرس'),
+('العظام', 'fibromyalgia', 'الألم العضلي الليفي'),
+-- Dermatology
+('الجلدية', 'psoriasis', 'الصدفية'),
+('الجلدية', 'eczema', 'الأكزيما'),
+('الجلدية', 'vitiligo', 'البهاق'),
+('الجلدية', 'acne', 'حب الشباب'),
+-- Ophthalmology
+('العيون', 'glaucoma', 'الجلوكوما'),
+('العيون', 'cataract', 'إعتام عدسة العين'),
+('العيون', 'diabetic_retinopathy', 'اعتلال الشبكية السكري'),
+('العيون', 'macular_degeneration', 'تنكس البقعة الصفراء'),
+-- ENT
+('الأذن والأنف والحنجرة', 'sinusitis', 'التهاب الجيوب الأنفية'),
+('الأذن والأنف والحنجرة', 'allergic_rhinitis', 'التهاب الأنف التحسسي'),
+('الأذن والأنف والحنجرة', 'tonsillitis', 'التهاب اللوزتين'),
+('الأذن والأنف والحنجرة', 'vertigo', 'الدوخة'),
+-- Psychiatry
+('الطب النفسي', 'depression', 'الاكتئاب'),
+('الطب النفسي', 'anxiety', 'القلق'),
+('الطب النفسي', 'bipolar_disorder', 'اضطراب ثنائي القطب'),
+('الطب النفسي', 'schizophrenia', 'الفصام'),
+('الطب النفسي', 'ocd', 'الوسواس القهري'),
+-- Nephrology
+('الكلى', 'kidney_disease', 'أمراض الكلى'),
+('الكلى', 'chronic_kidney_disease', 'الفشل الكلوي المزمن'),
+('الكلى', 'kidney_stones', 'حصوات الكلى'),
+('الكلى', 'nephrotic_syndrome', 'متلازمة النفروز'),
+-- Oncology
+('الأورام', 'cancer', 'السرطان'),
+('الأورام', 'breast_cancer', 'سرطان الثدي'),
+('الأورام', 'lung_cancer', 'سرطان الرئة'),
+('الأورام', 'colon_cancer', 'سرطان القولون'),
+('الأورام', 'prostate_cancer', 'سرطان البروستاتا'),
+('الأورام', 'leukemia', 'سرطان الدم'),
+-- Internal Medicine
+('الطب الباطني', 'diabetes', 'السكري'),
+('الطب الباطني', 'hypertension', 'ضغط الدم المرتفع'),
+('الطب الباطني', 'heart_disease', 'أمراض القلب'),
+('الطب الباطني', 'asthma', 'الربو'),
+('الطب الباطني', 'arthritis', 'التهاب المفاصل'),
+('الطب الباطني', 'kidney_disease', 'أمراض الكلى'),
+('الطب الباطني', 'liver_disease', 'أمراض الكبد'),
+('الطب الباطني', 'thyroid_disorder', 'اضطرابات الغدة الدرقية'),
+-- General Medicine
+('الطب العام', 'diabetes', 'السكري'),
+('الطب العام', 'hypertension', 'ضغط الدم المرتفع'),
+('الطب العام', 'heart_disease', 'أمراض القلب'),
+('الطب العام', 'asthma', 'الربو'),
+('الطب العام', 'arthritis', 'التهاب المفاصل'),
+('الطب العام', 'depression', 'الاكتئاب'),
+('الطب العام', 'anxiety', 'القلق'),
+('الطب العام', 'anemia', 'فقر الدم');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ -- 1. إنشاء جدول المستخدمين (أطباء ومرضى)
+CREATE TABLE users (
+    user_id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role VARCHAR(20) ,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. إنشاء جدول الملفات الشخصية للمرضى (بيانات ثابتة)
+CREATE TABLE patient_profiles (
+    profile_id SERIAL PRIMARY KEY,
+    user_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    birth_date DATE,
+    gender VARCHAR(10),
+    blood_type VARCHAR(5),
+    chronic_diseases TEXT, -- الأمراض المزمنة إن وجدت
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. إنشاء جدول التحاليل الدورية (مصدر بيانات المخططات البيانية)
+CREATE TABLE lab_results (
+    result_id SERIAL PRIMARY KEY,
+    patient_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    test_name VARCHAR(50) NOT NULL, -- مثل: Glucose, Iron, Hemoglobin
+    test_value NUMERIC(10, 2) NOT NULL, -- القيمة الرقمية للتحليل
+    unit VARCHAR(20), -- وحدة القياس مثل mg/dL
+    test_date DATE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. إنشاء جدول التقارير الطبية المشفرة
+CREATE TABLE medical_reports (
+    report_id SERIAL PRIMARY KEY,
+    patient_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    doctor_id INT REFERENCES users(user_id),
+    report_content TEXT NOT NULL, -- هنا يتم تخزين النص المشفر (Encrypted Data)
+    encryption_key_id VARCHAR(100), -- مرجع لمفتاح التشفير إذا كنت تستخدم نظام إدارة مفاتيح
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5. إنشاء فهارس (Indexes) لتسريع البحث (مهم جداً للمخططات البيانية)
+CREATE INDEX idx_lab_results_patient_date ON lab_results(patient_id, test_date);
+
+
+ CREATE TABLE vital_signs (
+    sign_id SERIAL PRIMARY KEY,
+    patient_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    blood_pressure_sys INT, -- ضغط الدم الانقباضي (مثل 120)
+    blood_pressure_dia INT, -- ضغط الدم الانبساطي (مثل 80)
+    heart_rate INT,         -- معدل ضربات القلب (نبضة/دقيقة)
+    blood_sugar NUMERIC(5,2),-- سكر الدم (mg/dL)
+    oxygen_level INT,       -- تشبع الأكسجين (%)
+    measured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP -- وقت القياس بدقة
+);
+
+ CREATE TABLE doctor_patient_assignment (
+    assignment_id SERIAL PRIMARY KEY,
+    doctor_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    patient_id INT REFERENCES users(user_id) ON DELETE CASCADE,
+    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) DEFAULT 'active', -- حالة المتابعة (نشط/مكتمل)
+    UNIQUE(doctor_id, patient_id) -- لمنع التكرار لنفس الطبيب والمريض
+);
+ -- إضافة طبيب
+INSERT INTO users (full_name, email, password_hash, role) 
+VALUES ('د. أحمد العلي', 'ahmad@hospital.com', 'hashed_password_123', 'doctor');
+
+-- إضافة مريض
+INSERT INTO users (full_name, email, password_hash, role) 
+VALUES ('أنس سليمان', 'anas@email.com', 'hashed_password_456', 'patient');
+
+ -- ربط المريض (رقم 2) ببياناته الشخصية
+INSERT INTO patient_profiles (user_id, birth_date, gender, blood_type, chronic_diseases) 
+VALUES (2, '1995-05-20', 'Male', 'O+', 'None');
+
+ -- قياس بتاريخ قديم
+INSERT INTO vital_signs (patient_id, blood_pressure_sys, blood_pressure_dia, heart_rate, blood_sugar, oxygen_level, measured_at) 
+VALUES (2, 130, 85, 80, 110.5, 97, '2026-04-01 10:00:00');
+
+-- قياس أحدث (يظهر تحسن)
+INSERT INTO vital_signs (patient_id, blood_pressure_sys, blood_pressure_dia, heart_rate, blood_sugar, oxygen_level, measured_at) 
+VALUES (2, 120, 80, 72, 95.0, 99, '2026-04-05 09:30:00');
+
+ -- تخزين نص مشفر (هذا النص يمثل نتيجة التشفير من برمجية الـ Backend)
+INSERT INTO medical_reports (patient_id, doctor_id, report_content) 
+VALUES (2, 1, 'U2FsdGVkX19v8nJk...Encrypted_Data_Example');
+
+ -- تسجيل المريض (رقم 2) عند الطبيب (رقم 1)
+INSERT INTO doctor_patient_assignment (doctor_id, patient_id, status) 
+VALUES (1, 2, 'active');
+
+ SELECT 
+    u.full_name AS patient_name,
+    v.blood_sugar,
+    v.heart_rate,
+    v.measured_at
+FROM users u
+JOIN doctor_patient_assignment dpa ON u.user_id = dpa.patient_id
+JOIN vital_signs v ON u.user_id = v.patient_id
+WHERE dpa.doctor_id = 1 -- رقم الطبيب
+ORDER BY v.measured_at DESC;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ALTER TABLE users ADD COLUMN phone_number VARCHAR(20) NOT NULL DEFAULT '';
+
+
+ALTER TABLE patient_profiles ADD COLUMN age INTEGER;
+ALTER TABLE patient_profiles ADD COLUMN weight REAL;
+ALTER TABLE patient_profiles ADD COLUMN height REAL;
+
+
+
+CREATE TABLE doctor_profiles (
     doctor_id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INT REFERENCES users(user_id) ON DELETE CASCADE,
     medical_id VARCHAR(50),
@@ -407,4 +1018,212 @@ CREATE TABLE VitalSigns (
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    patient_id INT NOT NULL,
+    patient_name VARCHAR(255) NOT NULL,
+    doctor_id INT NOT NULL,
+    doctor_name VARCHAR(255) NOT NULL,
+    requested_date DATE NOT NULL,
+    description TEXT,
+    status ENUM('pending', 'confirmed', 'rejected','canceled') DEFAULT 'pending',
+    confirmed_time TIME,
+    confirmed_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_appointments_patient
+        FOREIGN KEY (patient_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_appointments_doctor
+        FOREIGN KEY (doctor_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_appointments_doctor_id
+ON appointments (doctor_id);
+
+CREATE INDEX idx_appointments_patient_id
+ON appointments (patient_id);
+
+CREATE INDEX idx_appointments_status
+ON appointments (status);
+
+CREATE INDEX idx_appointments_requested_date
+ON appointments (requested_date);
+
+-- Table for specialization-disease associations (editable by doctors)
+CREATE TABLE IF NOT EXISTS specialization_diseases (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    specialization VARCHAR(100) NOT NULL,
+    disease_value VARCHAR(100) NOT NULL,
+    disease_label VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_specialization_disease (specialization, disease_value)
+);
+
+CREATE INDEX idx_specialization_diseases_specialization
+ON specialization_diseases (specialization);
+
+-- Insert default specialization-disease associations
+INSERT INTO specialization_diseases (specialization, disease_value, disease_label) VALUES
+-- Cardiology
+('أمراض القلب', 'diabetes', 'السكري'),
+('أمراض القلب', 'hypertension', 'ضغط الدم المرتفع'),
+('أمراض القلب', 'heart_disease', 'أمراض القلب'),
+('أمراض القلب', 'heart_failure', 'قصور القلب'),
+('أمراض القلب', 'arrhythmia', 'اضطراب النبض'),
+('أمراض القلب', 'coronary_artery_disease', 'تصلب الشرايين'),
+('أمراض القلب', 'angina', 'الذبحة الصدرية'),
+('أمراض القلب', 'myocardial_infarction', 'احتشاء عضلة القلب'),
+-- Endocrinology
+('الغدد الصماء', 'diabetes', 'السكري'),
+('الغدد الصماء', 'thyroid_disorder', 'اضطرابات الغدة الدرقية'),
+('الغدد الصماء', 'hypothyroidism', 'قصور الغدة الدرقية'),
+('الغدد الصماء', 'hyperthyroidism', 'فرط نشاط الغدة الدرقية'),
+('الغدد الصماء', 'obesity', 'السمنة'),
+('الغدد الصماء', 'metabolic_syndrome', 'متلازمة التمثيل الغذائي'),
+-- Gastroenterology
+('الجهاز الهضمي', 'liver_disease', 'أمراض الكبد'),
+('الجهاز الهضمي', 'hepatitis', 'التهاب الكبد'),
+('الجهاز الهضمي', 'hepatitis_b', 'التهاب الكبد ب'),
+('الجهاز الهضمي', 'hepatitis_c', 'التهاب الكبد ج'),
+('الجهاز الهضمي', 'cirrhosis', 'تليف الكبد'),
+('الجهاز الهضمي', 'ibs', 'متلازمة القولون العصبي'),
+('الجهاز الهضمي', 'crohns', 'مرض كرون'),
+('الجهاز الهضمي', 'ulcerative_colitis', 'التهاب القولون التقرحي'),
+('الجهاز الهضمي', 'gerd', 'ارتجاع المريء'),
+('الجهاز الهضمي', 'gastritis', 'التهاب المعدة'),
+('الجهاز الهضمي', 'peptic_ulcer', 'قرحة المعدة'),
+-- Respiratory
+('الجهاز التنفسي', 'asthma', 'الربو'),
+('الجهاز التنفسي', 'copd', 'الانسداد الرئوي المزمن (COPD)'),
+('الجهاز التنفسي', 'pulmonary_fibrosis', 'تليف الرئة'),
+('الجهاز التنفسي', 'sleep_apnea', 'توقف التنفس أثناء النوم'),
+-- Neurology
+('الأعصاب', 'epilepsy', 'الصرع'),
+('الأعصاب', 'stroke', 'الجلطة الدماغية'),
+('الأعصاب', 'migraine', 'الصداع النصفي'),
+('الأعصاب', 'parkinsons', 'مرض باركنسون'),
+('الأعصاب', 'multiple_sclerosis', 'التصلب المتعدد'),
+('الأعصاب', 'alzheimers', 'مرض الزهايمر'),
+-- General Surgery
+('الجراحة العامة', 'appendicitis', 'التهاب الزائدة الدودية'),
+('الجراحة العامة', 'hernia', 'الفتق'),
+('الجراحة العامة', 'gallstones', 'حصوات المرارة'),
+-- Pediatrics
+('طب الأطفال', 'asthma', 'الربو'),
+('طب الأطفال', 'diabetes', 'السكري'),
+('طب الأطفال', 'epilepsy', 'الصرع'),
+-- Gynecology
+('النساء والتوليد', 'pcos', 'متلازمة تكيس المبايض'),
+('النساء والتوليد', 'endometriosis', 'التهاب بطانة الرحم'),
+('النساء والتوليد', 'fibroids', 'الأورام الليفية الرحمية'),
+('النساء والتوليد', 'menopause', 'سن اليأس'),
+-- Orthopedics
+('العظام', 'osteoporosis', 'هشاشة العظام'),
+('العظام', 'scoliosis', 'الجنف'),
+('العظام', 'herniated_disc', 'انزلاق غضروفي'),
+('العظام', 'arthritis', 'التهاب المفاصل'),
+('العظام', 'rheumatoid_arthritis', 'التهاب المفاصل الروماتويدي'),
+('العظام', 'osteoarthritis', 'خشونة المفاصل'),
+('العظام', 'lupus', 'الذئبة الحمامية'),
+('العظام', 'gout', 'النقرس'),
+('العظام', 'fibromyalgia', 'الألم العضلي الليفي'),
+-- Dermatology
+('الجلدية', 'psoriasis', 'الصدفية'),
+('الجلدية', 'eczema', 'الأكزيما'),
+('الجلدية', 'vitiligo', 'البهاق'),
+('الجلدية', 'acne', 'حب الشباب'),
+-- Ophthalmology
+('العيون', 'glaucoma', 'الجلوكوما'),
+('العيون', 'cataract', 'إعتام عدسة العين'),
+('العيون', 'diabetic_retinopathy', 'اعتلال الشبكية السكري'),
+('العيون', 'macular_degeneration', 'تنكس البقعة الصفراء'),
+-- ENT
+('الأذن والأنف والحنجرة', 'sinusitis', 'التهاب الجيوب الأنفية'),
+('الأذن والأنف والحنجرة', 'allergic_rhinitis', 'التهاب الأنف التحسسي'),
+('الأذن والأنف والحنجرة', 'tonsillitis', 'التهاب اللوزتين'),
+('الأذن والأنف والحنجرة', 'vertigo', 'الدوخة'),
+-- Psychiatry
+('الطب النفسي', 'depression', 'الاكتئاب'),
+('الطب النفسي', 'anxiety', 'القلق'),
+('الطب النفسي', 'bipolar_disorder', 'اضطراب ثنائي القطب'),
+('الطب النفسي', 'schizophrenia', 'الفصام'),
+('الطب النفسي', 'ocd', 'الوسواس القهري'),
+-- Nephrology
+('الكلى', 'kidney_disease', 'أمراض الكلى'),
+('الكلى', 'chronic_kidney_disease', 'الفشل الكلوي المزمن'),
+('الكلى', 'kidney_stones', 'حصوات الكلى'),
+('الكلى', 'nephrotic_syndrome', 'متلازمة النفروز'),
+-- Oncology
+('الأورام', 'cancer', 'السرطان'),
+('الأورام', 'breast_cancer', 'سرطان الثدي'),
+('الأورام', 'lung_cancer', 'سرطان الرئة'),
+('الأورام', 'colon_cancer', 'سرطان القولون'),
+('الأورام', 'prostate_cancer', 'سرطان البروستاتا'),
+('الأورام', 'leukemia', 'سرطان الدم'),
+-- Internal Medicine
+('الطب الباطني', 'diabetes', 'السكري'),
+('الطب الباطني', 'hypertension', 'ضغط الدم المرتفع'),
+('الطب الباطني', 'heart_disease', 'أمراض القلب'),
+('الطب الباطني', 'asthma', 'الربو'),
+('الطب الباطني', 'arthritis', 'التهاب المفاصل'),
+('الطب الباطني', 'kidney_disease', 'أمراض الكلى'),
+('الطب الباطني', 'liver_disease', 'أمراض الكبد'),
+('الطب الباطني', 'thyroid_disorder', 'اضطرابات الغدة الدرقية'),
+-- General Medicine
+('الطب العام', 'diabetes', 'السكري'),
+('الطب العام', 'hypertension', 'ضغط الدم المرتفع'),
+('الطب العام', 'heart_disease', 'أمراض القلب'),
+('الطب العام', 'asthma', 'الربو'),
+('الطب العام', 'arthritis', 'التهاب المفاصل'),
+('الطب العام', 'depression', 'الاكتئاب'),
+('الطب العام', 'anxiety', 'القلق'),
+('الطب العام', 'anemia', 'فقر الدم');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+DROP TRIGGER IF EXISTS auto_create_profile;
 

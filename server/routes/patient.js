@@ -82,6 +82,7 @@ router.get('/:patientId/profile', async (req, res) => {
     }
     res.json({
       userId: user.user_id,
+      profileId: profile?.profile_id,
       fullName: user.full_name,
       email: user.email,
       phone: user.phone_number,
@@ -93,7 +94,8 @@ router.get('/:patientId/profile', async (req, res) => {
         chronicDiseases: profile.chronic_diseases,
         age: profile.age,
         weight: profile.weight,
-        height: profile.height
+        height: profile.height,
+        updatedAt: profile.updated_at
       } : null
     });
 
@@ -211,7 +213,7 @@ router.get('/:patientId/notes', async (req, res) => {
     let notes = [];
     try {
       notes = await dbAsync.query(
-        `SELECT mn.*, u.full_name AS doctor_name
+        `SELECT mn.*, u.full_name AS doctor_name, u.role AS doctor_role
          FROM medical_notes mn
          LEFT JOIN users u ON mn.doctor_id = u.user_id
          WHERE mn.patient_id = ?
@@ -227,14 +229,14 @@ router.get('/:patientId/notes', async (req, res) => {
     }
 
     res.json(notes.map(note => ({
-      noteId: note.note_id,
+      noteId: note.id,
       patientId: note.patient_id,
       content: note.note_text,
       diagnosis: note.diagnosis,
       prescription: note.prescription,
-      createdBy: note.doctor_name || `Doctor #${note.doctor_id}`,
+      createdBy: note.doctor_name || `Doctor/Nurse #${note.doctor_id}`,
       createdAt: note.created_at,
-      role: 'doctor'
+      role: note.doctor_role || 'doctor'
     })));
   } catch (error) {
     console.error('Error fetching medical notes:', error);

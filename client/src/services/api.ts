@@ -82,6 +82,12 @@ export const authAPI = {
     return response.data;
   },
 
+  // Check if email is already registered
+  checkEmail: async (email: string): Promise<{ exists: boolean; error?: string; errorAr?: string }> => {
+    const response = await api.get('/auth/check-email', { params: { email } });
+    return response.data;
+  },
+
   // Update password
   updatePassword: async (currentPassword: string, newPassword: string): Promise<{ message: string }> => {
     const response = await api.put('/auth/password', {
@@ -161,6 +167,8 @@ export const patientAPI = {
   // Add medical note
   addNote: async (patientId: number, data: {
     content: string;
+    diagnosis?: string;
+    prescription?: string;
   }): Promise<{ message: string; noteId: number }> => {
     const response = await api.post(`/patient/${patientId}/notes`, data);
     return response.data;
@@ -226,6 +234,8 @@ export const doctorAPI = {
   addMedicalNote: async (doctorId: number, data: {
     content: string;
     patientId: number;
+    diagnosis?: string;
+    prescription?: string;
   }): Promise<{ message: string; noteId: number }> => {
     const response = await api.post(`/doctor/${doctorId}/notes`, data);
     return response.data;
@@ -279,26 +289,69 @@ export const doctorAPI = {
     const response = await api.post(`/doctor/${doctorId}/integrations`, data);
     return response.data;
   },
+
+  // Get users by specialty
+  getUsersBySpecialty: async (specialization: string): Promise<any> => {
+    const response = await api.get(`/doctor/specialty/${encodeURIComponent(specialization)}/users`);
+    return response.data;
+  },
+
+  // Get all specializations
+  getSpecializations: async (): Promise<string[]> => {
+    const response = await api.get('/doctor/specializations');
+    return response.data;
+  },
+
+  // Get diseases for a specific specialization
+  getDiseasesForSpecialization: async (specialization: string): Promise<{ value: string; label: string }[]> => {
+    const response = await api.get(`/doctor/specialization/${encodeURIComponent(specialization)}/diseases`);
+    return response.data;
+  },
+
+  // Update diseases for a specific specialization
+  updateDiseasesForSpecialization: async (specialization: string, diseases: { value: string; label: string }[]): Promise<any> => {
+    const response = await api.put(`/doctor/specialization/${encodeURIComponent(specialization)}/diseases`, { diseases });
+    return response.data;
+  },
+
+  // Get recommended doctors for a specific patient disease
+  getRecommendedDoctors: async (patientDisease: string): Promise<{
+    recommended: Array<{ id: number; name: string; email: string; phone_number: string; specialization: string }>;
+    other: Array<{ id: number; name: string; email: string; phone_number: string; specialization: string }>;
+  }> => {
+    const response = await api.get(`/doctor/recommended/${encodeURIComponent(patientDisease)}`);
+    return response.data;
+  },
 };
 
 // Nurse API
 export const nurseAPI = {
   // Get nurse profile
   getProfile: async (nurseId: number): Promise<any> => {
-    console.log('API: Calling nurse getProfile with nurseId:', nurseId);
-    try {
-      const response = await api.get(`/nurse/${nurseId}/profile`);
-      console.log('API: nurse getProfile response:', response);
-      return response.data;
-    } catch (error) {
-      console.error('API: nurse getProfile error:', error);
-      throw error;
-    }
+    const response = await api.get(`/nurse/${nurseId}/profile`);
+    return response.data;
   },
 
   // Update nurse profile
   updateProfile: async (nurseId: number, data: any): Promise<{ message: string }> => {
     const response = await api.put(`/nurse/${nurseId}/profile`, data);
+    return response.data;
+  },
+
+  // Get medical notes for nurse
+  getMedicalNotes: async (nurseId: number): Promise<any[]> => {
+    const response = await api.get(`/nurse/${nurseId}/notes`);
+    return response.data;
+  },
+
+  // Add medical note for nurse
+  addMedicalNote: async (nurseId: number, data: {
+    content: string;
+    patientId: number;
+    diagnosis?: string;
+    prescription?: string;
+  }): Promise<{ message: string; noteId: number }> => {
+    const response = await api.post(`/nurse/${nurseId}/notes`, data);
     return response.data;
   },
 
@@ -359,6 +412,53 @@ export const nurseAPI = {
     recordedAt?: string;
   }): Promise<{ message: string }> => {
     const response = await api.put(`/nurse/${nurseId}/vitalsigns/${vitalId}`, data);
+    return response.data;
+  },
+};
+
+// Appointments API
+export const appointmentsAPI = {
+  // Create a new appointment
+  createAppointment: async (data: {
+    patientId: number;
+    patientName: string;
+    doctorId: number;
+    doctorName: string;
+    requestedDate: string;
+    description: string;
+    status?: string;
+  }): Promise<{ message: string; appointmentId: number }> => {
+    const response = await api.post('/appointments', data);
+    return response.data;
+  },
+
+  // Get appointments for a specific doctor
+  getDoctorAppointments: async (doctorId: number): Promise<any[]> => {
+    const response = await api.get(`/appointments/doctor/${doctorId}`);
+    return response.data;
+  },
+
+  // Get appointments for a specific patient
+  getPatientAppointments: async (patientId: number): Promise<any[]> => {
+    const response = await api.get(`/appointments/patient/${patientId}`);
+    return response.data;
+  },
+
+  // Accept appointment and set confirmed time
+  acceptAppointment: async (appointmentId: number, confirmedTime: string, confirmedDate: string): Promise<{ message: string }> => {
+    const response = await api.put(`/appointments/${appointmentId}/accept`, { confirmedTime, confirmedDate });
+    return response.data;
+  },
+
+  // Reject appointment
+  rejectAppointment: async (appointmentId: number): Promise<{ message: string }> => {
+    const response = await api.put(`/appointments/${appointmentId}/reject`);
+    return response.data;
+  },
+
+  // Cancel appointment (by patient)
+  cancelAppointment: async (appointmentId: number): Promise<{ message: string }> => {
+    const response = await api.put(`/appointments/${appointmentId}/cancel`);
     return response.data;
   },
 };

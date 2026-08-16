@@ -1,0 +1,127 @@
+INSERT INTO `specialization_diseases`
+(`specialization`, `disease_value`, `disease_label`, `created_at`, `updated_at`)
+SELECT
+`s`.`specialization`,
+`s`.`disease_value`,
+`s`.`disease_label`,
+NOW(),
+NOW()
+FROM (
+SELECT 'قلب وشرايين' AS specialization, 'hypertension' AS disease_value, 'ضغط الدم المرتفع' AS disease_label
+UNION ALL SELECT 'قلب وشرايين', 'heart_disease', 'أمراض القلب'
+UNION ALL SELECT 'قلب وشرايين', 'heart_failure', 'قصور القلب'
+UNION ALL SELECT 'قلب وشرايين', 'arrhythmia', 'اضطراب النبض'
+UNION ALL SELECT 'قلب وشرايين', 'atherosclerosis', 'تصلب الشرايين'
+UNION ALL SELECT 'قلب وشرايين', 'angina', 'الذبحة الصدرية'
+UNION ALL SELECT 'قلب وشرايين', 'myocardial_infarction', 'احتشاء عضلة القلب'
+
+```
+UNION ALL SELECT 'الغدد الصماء', 'diabetes', 'السكري'
+UNION ALL SELECT 'الغدد الصماء', 'thyroid_disorder', 'اضطرابات الغدة الدرقية'
+UNION ALL SELECT 'الغدد الصماء', 'hypothyroidism', 'قصور الغدة الدرقية'
+UNION ALL SELECT 'الغدد الصماء', 'hyperthyroidism', 'فرط نشاط الغدة الدرقية'
+UNION ALL SELECT 'الغدد الصماء', 'obesity', 'السمنة'
+UNION ALL SELECT 'الغدد الصماء', 'metabolic_syndrome', 'متلازمة التمثيل الغذائي'
+
+UNION ALL SELECT 'طب الأطفال', 'asthma', 'الربو'
+UNION ALL SELECT 'طب الأطفال', 'diabetes', 'السكري'
+UNION ALL SELECT 'طب الأطفال', 'epilepsy', 'الصرع'
+UNION ALL SELECT 'طب الأطفال', 'anemia', 'فقر الدم'
+UNION ALL SELECT 'طب الأطفال', 'sickle_cell_anemia', 'فقر الدم المنجلي'
+UNION ALL SELECT 'طب الأطفال', 'thalassemia', 'الثلاسيميا'
+UNION ALL SELECT 'طب الأطفال', 'cystic_fibrosis', 'التليف الكيسي'
+
+UNION ALL SELECT 'النساء والتوليد', 'pcos', 'متلازمة تكيس المبايض'
+UNION ALL SELECT 'النساء والتوليد', 'endometriosis', 'التهاب بطانة الرحم'
+UNION ALL SELECT 'النساء والتوليد', 'fibroids', 'الأورام الليفية الرحمية'
+UNION ALL SELECT 'النساء والتوليد', 'menopause', 'سن اليأس'
+
+UNION ALL SELECT 'الكلى', 'kidney_disease', 'أمراض الكلى'
+UNION ALL SELECT 'الكلى', 'chronic_kidney_disease', 'الفشل الكلوي المزمن'
+UNION ALL SELECT 'الكلى', 'kidney_stones', 'حصوات الكلى'
+UNION ALL SELECT 'الكلى', 'nephrotic_syndrome', 'متلازمة النفروز'
+
+UNION ALL SELECT 'العيون', 'glaucoma', 'الجلوكوما'
+UNION ALL SELECT 'العيون', 'cataract', 'إعتام عدسة العين'
+UNION ALL SELECT 'العيون', 'diabetic_retinopathy', 'اعتلال الشبكية السكري'
+UNION ALL SELECT 'العيون', 'macular_degeneration', 'تنكس البقعة الصفراء'
+
+UNION ALL SELECT 'العظام', 'osteoporosis', 'هشاشة العظام'
+UNION ALL SELECT 'العظام', 'scoliosis', 'الجنف'
+UNION ALL SELECT 'العظام', 'herniated_disc', 'انزلاق غضروفي'
+UNION ALL SELECT 'العظام', 'arthritis', 'التهاب المفاصل'
+
+UNION ALL SELECT 'الصدر والجهاز التنفسي', 'asthma', 'الربو'
+UNION ALL SELECT 'الصدر والجهاز التنفسي', 'copd', 'الانسداد الرئوي المزمن (COPD)'
+UNION ALL SELECT 'الصدر والجهاز التنفسي', 'pulmonary_fibrosis', 'تليف الرئة'
+UNION ALL SELECT 'الصدر والجهاز التنفسي', 'sleep_apnea', 'توقف التنفس أثناء النوم'
+UNION ALL SELECT 'الصدر والجهاز التنفسي', 'cystic_fibrosis', 'التليف الكيسي'
+
+UNION ALL SELECT 'الأعصاب', 'epilepsy', 'الصرع'
+UNION ALL SELECT 'الأعصاب', 'stroke', 'الجلطة الدماغية'
+UNION ALL SELECT 'الأعصاب', 'migraine', 'الصداع النصفي'
+UNION ALL SELECT 'الأعصاب', 'parkinsons', 'مرض باركنسون'
+UNION ALL SELECT 'الأعصاب', 'multiple_sclerosis', 'التصلب المتعدد'
+UNION ALL SELECT 'الأعصاب', 'alzheimers', 'مرض الزهايمر'
+
+UNION ALL SELECT 'الجهاز الهضمي', 'liver_disease', 'أمراض الكبد'
+UNION ALL SELECT 'الجهاز الهضمي', 'hepatitis', 'التهاب الكبد'
+UNION ALL SELECT 'الجهاز الهضمي', 'cirrhosis', 'تليف الكبد'
+UNION ALL SELECT 'الجهاز الهضمي', 'ibs', 'متلازمة القولون العصبي'
+UNION ALL SELECT 'الجهاز الهضمي', 'crohns_disease', 'مرض كرون'
+UNION ALL SELECT 'الجهاز الهضمي', 'ulcerative_colitis', 'التهاب القولون التقرحي'
+UNION ALL SELECT 'الجهاز الهضمي', 'gerd', 'ارتجاع المريء'
+UNION ALL SELECT 'الجهاز الهضمي', 'gastritis', 'التهاب المعدة'
+UNION ALL SELECT 'الجهاز الهضمي', 'peptic_ulcer', 'قرحة المعدة'
+
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'arthritis', 'التهاب المفاصل'
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'rheumatoid_arthritis', 'التهاب المفاصل الروماتويدي'
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'osteoarthritis', 'خشونة المفاصل'
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'lupus', 'الذئبة الحمامية'
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'gout', 'النقرس'
+UNION ALL SELECT 'الروماتيزم والمفاصل', 'fibromyalgia', 'الألم العضلي الليفي'
+
+UNION ALL SELECT 'أمراض الدم', 'anemia', 'فقر الدم'
+UNION ALL SELECT 'أمراض الدم', 'sickle_cell_anemia', 'فقر الدم المنجلي'
+UNION ALL SELECT 'أمراض الدم', 'thalassemia', 'الثلاسيميا'
+UNION ALL SELECT 'أمراض الدم', 'hemophilia', 'الناعور'
+UNION ALL SELECT 'أمراض الدم', 'leukemia', 'سرطان الدم'
+
+UNION ALL SELECT 'الجلدية', 'psoriasis', 'الصدفية'
+UNION ALL SELECT 'الجلدية', 'eczema', 'الأكزيما'
+UNION ALL SELECT 'الجلدية', 'vitiligo', 'البهاق'
+UNION ALL SELECT 'الجلدية', 'acne', 'حب الشباب'
+
+UNION ALL SELECT 'الأورام', 'cancer', 'السرطان'
+UNION ALL SELECT 'الأورام', 'breast_cancer', 'سرطان الثدي'
+UNION ALL SELECT 'الأورام', 'lung_cancer', 'سرطان الرئة'
+UNION ALL SELECT 'الأورام', 'colon_cancer', 'سرطان القولون'
+UNION ALL SELECT 'الأورام', 'prostate_cancer', 'سرطان البروستاتا'
+
+UNION ALL SELECT 'الطب النفسي', 'depression', 'الاكتئاب'
+UNION ALL SELECT 'الطب النفسي', 'anxiety', 'القلق'
+UNION ALL SELECT 'الطب النفسي', 'bipolar_disorder', 'اضطراب ثنائي القطب'
+UNION ALL SELECT 'الطب النفسي', 'schizophrenia', 'الفصام'
+UNION ALL SELECT 'الطب النفسي', 'ocd', 'الوسواس القهري'
+
+UNION ALL SELECT 'الأنف والأذن والحنجرة', 'sinusitis', 'التهاب الجيوب الأنفية'
+UNION ALL SELECT 'الأنف والأذن والحنجرة', 'allergic_rhinitis', 'التهاب الأنف التحسسي'
+UNION ALL SELECT 'الأنف والأذن والحنجرة', 'tonsillitis', 'التهاب اللوزتين'
+UNION ALL SELECT 'الأنف والأذن والحنجرة', 'dizziness', 'الدوخة'
+
+UNION ALL SELECT 'الأمراض المعدية', 'hepatitis_b', 'التهاب الكبد ب'
+UNION ALL SELECT 'الأمراض المعدية', 'hepatitis_c', 'التهاب الكبد ج'
+UNION ALL SELECT 'الأمراض المعدية', 'hiv', 'فيروس نقص المناعة'
+UNION ALL SELECT 'الأمراض المعدية', 'tuberculosis', 'السل'
+
+UNION ALL SELECT 'المناعة والحساسية', 'autoimmune_diseases', 'أمراض المناعة الذاتية'
+UNION ALL SELECT 'المناعة والحساسية', 'lupus', 'الذئبة الحمامية'
+```
+
+) AS `s`
+WHERE NOT EXISTS (
+SELECT 1
+FROM `specialization_diseases` AS `d`
+WHERE `d`.`specialization` = `s`.`specialization`
+AND `d`.`disease_value` = `s`.`disease_value`
+);

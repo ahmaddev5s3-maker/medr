@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
   User,
   Phone,
@@ -21,12 +22,16 @@ import {
   TestTube,
   Heart,
   Stethoscope,
-  UserCheck
+  UserCheck,
+  Clock,
+  CalendarPlus,
+  X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { patientAPI } from "@/services/api";
+import { patientAPI, authAPI, appointmentsAPI } from "@/services/api";
 import Navbar from "@/components/Navbar";
+import { getSpecialtiesForDisease, getSpecialtyNamesArForDisease, isDoctorMatchForDisease, getDiseaseNameAr } from "@/data/diseaseSpecialtyMapping";
 
 interface PatientProfile {
   userId: number;
@@ -102,6 +107,12 @@ const PatientProfile = () => {
   const [medicalIntegrations, setMedicalIntegrations] = useState<MedicalIntegration[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  const [doctors, setDoctors] = useState<Array<{ id: number; name: string; email: string; specialization?: string }>>([]);
+  const [appointments, setAppointments] = useState<any[]>([]);
+  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+  const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
+  const [appointmentDate, setAppointmentDate] = useState("");
+  const [appointmentDescription, setAppointmentDescription] = useState("");
 
   // Form states
   const [profileForm, setProfileForm] = useState({
@@ -145,22 +156,53 @@ const PatientProfile = () => {
     }
 
     fetchPatientData();
-    console.log(patientId);
+    fetchPatientAppointments();
   }, [patientId, user?.role, user?.userId, navigate]);
+
+  // Fetch doctors when patient data changes (to filter based on disease)
+  useEffect(() => {
+    if (patient) {
+      fetchDoctors();
+    }
+  }, [patient]);
+
+  const fetchDoctors = async () => {
+    try {
+      const users = await authAPI.getAllUsers();
+      const allDoctors = users.doctors || [];
+      
+      // Filter doctors based on patient's chronic diseases
+      const patientDisease = patient?.profileData?.chronicDiseases || "none";
+      
+      // Separate doctors into recommended and others
+      const recommendedDoctors = allDoctors.filter((doctor: any) => 
+        isDoctorMatchForDisease(doctor.specialization, patientDisease)
+      );
+      
+      const otherDoctors = allDoctors.filter((doctor: any) => 
+        !isDoctorMatchForDisease(doctor.specialization, patientDisease)
+      );
+      
+      // Combine with recommended doctors first
+      setDoctors([...recommendedDoctors, ...otherDoctors]);
+    } catch (error) {
+      console.error('Error fetching doctors list:', error);
+    }
+  };
+
+  const fetchPatientAppointments = async () => {
+    try {
+      const currentPatientId = patientId ? parseInt(patientId) : (user?.userId || 1);
+      const appointmentsData = await appointmentsAPI.getPatientAppointments(currentPatientId);
+      setAppointments(appointmentsData);
+    } catch (error) {
+      console.error('Error fetching appointments:', error);
+    }
+  };
 
   const fetchPatientData = async () => {
     try {
-      console.log('fetchPatientData called');
-      console.log('patientId from URL:', patientId);
-      console.log('user from auth:', user);
-      
-      // Use current user ID if no patientId in URL, otherwise use URL parameter
       const id = patientId ? parseInt(patientId) : (user?.userId || 1);
-      console.log('Final ID to fetch:', id);
-      
-      if (!id || id === 1) {
-        console.warn('Using fallback ID 1 - this might indicate an issue');
-      }
       
       // Fetch all data in parallel
       const [patientData, labTestsData, notesData, reportsData, integrationsData] = await Promise.all([
@@ -170,12 +212,6 @@ const PatientProfile = () => {
         patientAPI.getReports(id),
         patientAPI.getIntegrations(id)
       ]);
-      
-      console.log('Received patientData:', patientData);
-      console.log('Received labTestsData:', labTestsData);
-      console.log('Received notesData:', notesData);
-      console.log('Received reportsData:', reportsData);
-      console.log('Received integrationsData:', integrationsData);
 
       setPatient(patientData);
       setLabTests(labTestsData);
@@ -196,8 +232,6 @@ const PatientProfile = () => {
           weight: patientData.profileData?.weight?.toString() || "",
           height: patientData.profileData?.height?.toString() || ""
         });
-      } else {
-        console.error('No patient data received');
       }
     } catch (error) {
       console.error('Error in fetchPatientData:', error);
@@ -214,7 +248,6 @@ const PatientProfile = () => {
   const handleProfileUpdate = async () => {
     try {
       const id = patientId ? parseInt(patientId) : (user?.userId || 1);
-      console.log('Updating profile for ID:', id);
       await patientAPI.updateProfile(id, profileForm);
 
       // Refresh patient data
@@ -238,7 +271,6 @@ const PatientProfile = () => {
   const handleAddLabTest = async () => {
     try {
       const id = patientId ? parseInt(patientId) : (user?.userId || 1);
-      console.log('Adding lab test for ID:', id);
       await patientAPI.addLabTest(id, newLabTest);
 
       // Refresh lab tests
@@ -262,7 +294,6 @@ const PatientProfile = () => {
   const handleAddNote = async () => {
     try {
       const id = patientId ? parseInt(patientId) : (user?.userId || 1);
-      console.log('Adding note for ID:', id);
       await patientAPI.addNote(id, newNote);
 
       // Refresh notes
@@ -286,7 +317,6 @@ const PatientProfile = () => {
   const handleAddReport = async () => {
     try {
       const id = patientId ? parseInt(patientId) : (user?.userId || 1);
-      console.log('Adding report for ID:', id);
       await patientAPI.addReport(id, newReport);
 
       // Refresh reports
@@ -302,6 +332,78 @@ const PatientProfile = () => {
       toast({
         title: "خطأ",
         description: "فشلت إضافة التقرير الطبي",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleBookAppointment = async () => {
+    if (!selectedDoctor || !appointmentDate) {
+      toast({
+        title: "خطأ",
+        description: "يرجى اختيار الطبيب والتاريخ",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const currentPatientId = patientId ? parseInt(patientId) : (user?.userId || 1);
+      
+      // Create appointment object
+      const appointmentData = {
+        patientId: currentPatientId,
+        patientName: patient?.fullName,
+        doctorId: selectedDoctor.id,
+        doctorName: selectedDoctor.name,
+        requestedDate: appointmentDate,
+        description: appointmentDescription,
+        status: 'pending'
+      };
+
+      await appointmentsAPI.createAppointment(appointmentData);
+
+      toast({
+        title: "تم إرسال طلب الموعد",
+        description: `تم إرسال طلب موعد مع ${selectedDoctor.name} في ${appointmentDate}`,
+      });
+
+      // Reset form and close dialog
+      setSelectedDoctor(null);
+      setAppointmentDate("");
+      setAppointmentDescription("");
+      setAppointmentDialogOpen(false);
+      
+      // Refresh appointments list
+      fetchPatientAppointments();
+    } catch (error) {
+      console.error('Error booking appointment:', error);
+      toast({
+        title: "خطأ",
+        description: "فشل إرسال طلب الموعد",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCancelAppointment = async (appointmentId: number) => {
+    try {
+      await appointmentsAPI.cancelAppointment(appointmentId);
+      
+      // Update local state
+      setAppointments(appointments.map(apt => 
+        apt.id === appointmentId ? { ...apt, status: 'canceled' } : apt
+      ));
+      
+      toast({
+        title: "تم إلغاء الموعد",
+        description: "تم إلغاء الموعد بنجاح",
+      });
+    } catch (error) {
+      console.error('Error canceling appointment:', error);
+      toast({
+        title: "خطأ",
+        description: "فشل إلغاء الموعد",
         variant: "destructive",
       });
     }
@@ -348,446 +450,246 @@ const PatientProfile = () => {
             )}
           </div>
 
-          <Tabs defaultValue="profile" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-6">
-              <TabsTrigger value="profile">الملف الشخصي</TabsTrigger>
-              <TabsTrigger value="lab-tests">التحاليل</TabsTrigger>
-              <TabsTrigger value="notes">الملاحظات الطبية</TabsTrigger>
-              <TabsTrigger value="reports">التقارير</TabsTrigger>
-              <TabsTrigger value="vitals">العلامات الحيوية</TabsTrigger>
-            </TabsList>
-
-            {/* Profile Tab */}
-            <TabsContent value="profile">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    المعلومات الشخصية
-                  </CardTitle>
-                  <CardDescription>
-                    {isEditing ? "تعديل معلومات المريض" : "عرض معلومات المريض"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="fullName">الاسم الكامل</Label>
-                      <Input
-                        id="fullName"
-                        value={profileForm.fullName}
-                        onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
-                        disabled={!isEditing}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">البريد الإلكتروني</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        value={profileForm.email}
-                        onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                        disabled={!isEditing}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">رقم الهاتف</Label>
-                      <Input
-                        id="phone"
-                        value={profileForm.phone}
-                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                        disabled={!isEditing}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="birthDate">تاريخ الميلاد</Label>
-                      <Input
-                        id="birthDate"
-                        type="date"
-                        value={profileForm.birthDate}
-                        onChange={(e) => setProfileForm({ ...profileForm, birthDate: e.target.value })}
-                        disabled={!isEditing}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="gender">الجنس</Label>
-                      <Select
-                        value={profileForm.gender}
-                        onValueChange={(value) => setProfileForm({ ...profileForm, gender: value })}
-                        disabled={!isEditing}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Male">ذكر</SelectItem>
-                          <SelectItem value="Female">أنثى</SelectItem>
-                          <SelectItem value="Other">أخرى</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="bloodType">فصيلة الدم</Label>
-                      <Select
-                        value={profileForm.bloodType}
-                        onValueChange={(value) => setProfileForm({ ...profileForm, bloodType: value })}
-                        disabled={!isEditing}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(type => (
-                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="age">العمر</Label>
-                      <Input
-                        id="age"
-                        type="number"
-                        value={profileForm.age}
-                        onChange={(e) => setProfileForm({ ...profileForm, age: e.target.value })}
-                        disabled={!isEditing}
-                        placeholder="العمر"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="weight">الوزن (كجم)</Label>
-                      <Input
-                        id="weight"
-                        type="number"
-                        value={profileForm.weight}
-                        onChange={(e) => setProfileForm({ ...profileForm, weight: e.target.value })}
-                        disabled={!isEditing}
-                        placeholder="الوزن بالكيلوجرام"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="height">الطول (سم)</Label>
-                      <Input
-                        id="height"
-                        type="number"
-                        value={profileForm.height}
-                        onChange={(e) => setProfileForm({ ...profileForm, height: e.target.value })}
-                        disabled={!isEditing}
-                        placeholder="الطول بالسنتيمتر"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="chronicDiseases">الأمراض المزمنة</Label>
-                    <Textarea
-                      id="chronicDiseases"
-                      value={profileForm.chronicDiseases}
-                      onChange={(e) => setProfileForm({ ...profileForm, chronicDiseases: e.target.value })}
-                      disabled={!isEditing}
-                      placeholder="اذكر أي أمراض مزمنة أو حالات صحية"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Lab Tests Tab */}
-            <TabsContent value="lab-tests">
-              <div className="space-y-6">
-                {canAddLabTests && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <TestTube className="h-5 w-5 mr-2" />
-                        إضافة تحليل جديد
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-3 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="testName">اسم التحليل</Label>
-                          <Input
-                            id="testName"
-                            value={newLabTest.testName}
-                            onChange={(e) => setNewLabTest({ ...newLabTest, testName: e.target.value })}
-                            placeholder="مثال: غلوكوز، هيموغلوبين"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="testValue">القيمة</Label>
-                          <Input
-                            id="testValue"
-                            type="number"
-                            value={newLabTest.testValue}
-                            onChange={(e) => setNewLabTest({ ...newLabTest, testValue: e.target.value })}
-                            placeholder="قيمة التحليل"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="unit">الوحدة</Label>
-                          <Input
-                            id="unit"
-                            value={newLabTest.unit}
-                            onChange={(e) => setNewLabTest({ ...newLabTest, unit: e.target.value })}
-                            placeholder="مثال: mg/dL, g/dL"
-                          />
-                        </div>
-                      </div>
-                      <Button onClick={handleAddLabTest}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        إضافة تحليل
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>أحدث التحاليل</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {labTests.map((test) => (
-                        <div key={test.resultId} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex items-center space-x-4">
-                            <TestTube className="h-5 w-5 text-muted-foreground" />
-                            <div>
-                              <p className="font-medium">{test.testName}</p>
-                              <p className="text-sm text-muted-foreground">{test.testDate}</p>
-                              {test.department && (
-                                <p className="text-xs text-blue-600">بواسطة: {test.nurseName || `الممرض ${test.addedByNurseId}`} ({test.department})</p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">{test.testValue} {test.unit}</p>
-                          </div>
-                        </div>
+          {/* Patient Data Section */}
+          <Card className="shadow-xl hover:shadow-2xl transition-all duration-300 border-2 border-primary/10">
+            <CardHeader className="bg-gradient-to-r from-primary/10 to-primary/5">
+              <CardTitle className="flex items-center text-2xl">
+                <User className="h-6 w-6 mr-2 text-primary" />
+                المعلومات الشخصية
+              </CardTitle>
+              <CardDescription className="text-base">
+                {isEditing ? "تعديل معلومات المريض" : "عرض معلومات المريض"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="fullName">الاسم الكامل</Label>
+                  <Input
+                    id="fullName"
+                    value={profileForm.fullName}
+                    onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">البريد الإلكتروني</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={profileForm.email}
+                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">رقم الهاتف</Label>
+                  <Input
+                    id="phone"
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="birthDate">تاريخ الميلاد</Label>
+                  <Input
+                    id="birthDate"
+                    type="date"
+                    value={profileForm.birthDate}
+                    onChange={(e) => setProfileForm({ ...profileForm, birthDate: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="gender">الجنس</Label>
+                  <Select
+                    value={profileForm.gender}
+                    onValueChange={(value) => setProfileForm({ ...profileForm, gender: value })}
+                    disabled={!isEditing}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Male">ذكر</SelectItem>
+                      <SelectItem value="Female">أنثى</SelectItem>
+                      <SelectItem value="Other">أخرى</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bloodType">فصيلة الدم</Label>
+                  <Select
+                    value={profileForm.bloodType}
+                    onValueChange={(value) => setProfileForm({ ...profileForm, bloodType: value })}
+                    disabled={!isEditing}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(type => (
+                        <SelectItem key={type} value={type}>{type}</SelectItem>
                       ))}
-                    </div>
-                  </CardContent>
-                </Card>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="age">العمر</Label>
+                  <Input
+                    id="age"
+                    type="number"
+                    value={profileForm.age}
+                    onChange={(e) => setProfileForm({ ...profileForm, age: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="العمر"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="weight">الوزن (كجم)</Label>
+                  <Input
+                    id="weight"
+                    type="number"
+                    value={profileForm.weight}
+                    onChange={(e) => setProfileForm({ ...profileForm, weight: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="الوزن بالكيلوجرام"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="height">الطول (سم)</Label>
+                  <Input
+                    id="height"
+                    type="number"
+                    value={profileForm.height}
+                    onChange={(e) => setProfileForm({ ...profileForm, height: e.target.value })}
+                    disabled={!isEditing}
+                    placeholder="الطول بالسنتيمتر"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="chronicDiseases">الأمراض المزمنة</Label>
+                  <Select
+                    value={profileForm.chronicDiseases}
+                    onValueChange={(value) => setProfileForm({ ...profileForm, chronicDiseases: value })}
+                    disabled={!isEditing}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="اختر الأمراض المزمنة (إن وجدت)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">لا يوجد</SelectItem>
+                      {/* Cardiology */}
+                      <SelectItem value="diabetes">السكري</SelectItem>
+                      <SelectItem value="hypertension">ضغط الدم المرتفع</SelectItem>
+                      <SelectItem value="heart_disease">أمراض القلب</SelectItem>
+                      <SelectItem value="heart_failure">قصور القلب</SelectItem>
+                      <SelectItem value="arrhythmia">اضطراب النبض</SelectItem>
+                      <SelectItem value="coronary_artery_disease">تصلب الشرايين</SelectItem>
+                      <SelectItem value="angina">الذبحة الصدرية</SelectItem>
+                      <SelectItem value="myocardial_infarction">احتشاء عضلة القلب</SelectItem>
+                      {/* Respiratory */}
+                      <SelectItem value="asthma">الربو</SelectItem>
+                      <SelectItem value="copd">الانسداد الرئوي المزمن (COPD)</SelectItem>
+                      <SelectItem value="pulmonary_fibrosis">تليف الرئة</SelectItem>
+                      <SelectItem value="sleep_apnea">توقف التنفس أثناء النوم</SelectItem>
+                      {/* Neurology */}
+                      <SelectItem value="epilepsy">الصرع</SelectItem>
+                      <SelectItem value="stroke">الجلطة الدماغية</SelectItem>
+                      <SelectItem value="migraine">الصداع النصفي</SelectItem>
+                      <SelectItem value="parkinsons">مرض باركنسون</SelectItem>
+                      <SelectItem value="multiple_sclerosis">التصلب المتعدد</SelectItem>
+                      <SelectItem value="alzheimers">مرض الزهايمر</SelectItem>
+                      {/* Endocrinology */}
+                      <SelectItem value="thyroid_disorder">اضطرابات الغدة الدرقية</SelectItem>
+                      <SelectItem value="hypothyroidism">قصور الغدة الدرقية</SelectItem>
+                      <SelectItem value="hyperthyroidism">فرط نشاط الغدة الدرقية</SelectItem>
+                      <SelectItem value="obesity">السمنة</SelectItem>
+                      <SelectItem value="metabolic_syndrome">متلازمة التمثيل الغذائي</SelectItem>
+                      {/* Gastroenterology */}
+                      <SelectItem value="liver_disease">أمراض الكبد</SelectItem>
+                      <SelectItem value="hepatitis">التهاب الكبد</SelectItem>
+                      <SelectItem value="cirrhosis">تليف الكبد</SelectItem>
+                      <SelectItem value="ibs">متلازمة القولون العصبي</SelectItem>
+                      <SelectItem value="crohns">مرض كرون</SelectItem>
+                      <SelectItem value="ulcerative_colitis">التهاب القولون التقرحي</SelectItem>
+                      <SelectItem value="gerd">ارتجاع المريء</SelectItem>
+                      <SelectItem value="gastritis">التهاب المعدة</SelectItem>
+                      <SelectItem value="peptic_ulcer">قرحة المعدة</SelectItem>
+                      {/* Nephrology */}
+                      <SelectItem value="kidney_disease">أمراض الكلى</SelectItem>
+                      <SelectItem value="chronic_kidney_disease">الفشل الكلوي المزمن</SelectItem>
+                      <SelectItem value="kidney_stones">حصوات الكلى</SelectItem>
+                      <SelectItem value="nephrotic_syndrome">متلازمة النفروز</SelectItem>
+                      {/* Rheumatology */}
+                      <SelectItem value="arthritis">التهاب المفاصل</SelectItem>
+                      <SelectItem value="rheumatoid_arthritis">التهاب المفاصل الروماتويدي</SelectItem>
+                      <SelectItem value="osteoarthritis">خشونة المفاصل</SelectItem>
+                      <SelectItem value="lupus">الذئبة الحمامية</SelectItem>
+                      <SelectItem value="gout">النقرس</SelectItem>
+                      <SelectItem value="fibromyalgia">الألم العضلي الليفي</SelectItem>
+                      {/* Hematology */}
+                      <SelectItem value="anemia">فقر الدم</SelectItem>
+                      <SelectItem value="sickle_cell">فقر الدم المنجلي</SelectItem>
+                      <SelectItem value="thalassemia">الثلاسيميا</SelectItem>
+                      <SelectItem value="hemophilia">الناعور</SelectItem>
+                      <SelectItem value="leukemia">سرطان الدم</SelectItem>
+                      {/* Dermatology */}
+                      <SelectItem value="psoriasis">الصدفية</SelectItem>
+                      <SelectItem value="eczema">الأكزيما</SelectItem>
+                      <SelectItem value="vitiligo">البهاق</SelectItem>
+                      <SelectItem value="acne">حب الشباب</SelectItem>
+                      {/* Oncology */}
+                      <SelectItem value="cancer">السرطان</SelectItem>
+                      <SelectItem value="breast_cancer">سرطان الثدي</SelectItem>
+                      <SelectItem value="lung_cancer">سرطان الرئة</SelectItem>
+                      <SelectItem value="colon_cancer">سرطان القولون</SelectItem>
+                      <SelectItem value="prostate_cancer">سرطان البروستاتا</SelectItem>
+                      {/* Psychiatry */}
+                      <SelectItem value="depression">الاكتئاب</SelectItem>
+                      <SelectItem value="anxiety">القلق</SelectItem>
+                      <SelectItem value="bipolar_disorder">اضطراب ثنائي القطب</SelectItem>
+                      <SelectItem value="schizophrenia">الفصام</SelectItem>
+                      <SelectItem value="ocd">الوسواس القهري</SelectItem>
+                      {/* Ophthalmology */}
+                      <SelectItem value="glaucoma">الجلوكوما</SelectItem>
+                      <SelectItem value="cataract">إعتام عدسة العين</SelectItem>
+                      <SelectItem value="diabetic_retinopathy">اعتلال الشبكية السكري</SelectItem>
+                      <SelectItem value="macular_degeneration">تنكس البقعة الصفراء</SelectItem>
+                      {/* ENT */}
+                      <SelectItem value="sinusitis">التهاب الجيوب الأنفية</SelectItem>
+                      <SelectItem value="allergic_rhinitis">التهاب الأنف التحسسي</SelectItem>
+                      <SelectItem value="tonsillitis">التهاب اللوزتين</SelectItem>
+                      <SelectItem value="vertigo">الدوخة</SelectItem>
+                      {/* Gynecology */}
+                      <SelectItem value="pcos">متلازمة تكيس المبايض</SelectItem>
+                      <SelectItem value="endometriosis">التهاب بطانة الرحم</SelectItem>
+                      <SelectItem value="fibroids">الأورام الليفية الرحمية</SelectItem>
+                      <SelectItem value="menopause">سن اليأس</SelectItem>
+                      {/* Orthopedics */}
+                      <SelectItem value="osteoporosis">هشاشة العظام</SelectItem>
+                      <SelectItem value="scoliosis">الجنف</SelectItem>
+                      <SelectItem value="herniated_disc">انزلاق غضروفي</SelectItem>
+                      {/* Infectious */}
+                      <SelectItem value="hepatitis_b">التهاب الكبد ب</SelectItem>
+                      <SelectItem value="hepatitis_c">التهاب الكبد ج</SelectItem>
+                      <SelectItem value="hiv">فيروس نقص المناعة</SelectItem>
+                      <SelectItem value="tuberculosis">السل</SelectItem>
+                      {/* Other */}
+                      <SelectItem value="autoimmune_disease">أمراض المناعة الذاتية</SelectItem>
+                      <SelectItem value="cystic_fibrosis">التليف الكيسي</SelectItem>
+                      <SelectItem value="other">أخرى</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </TabsContent>
+            </CardContent>
+          </Card>
 
-            {/* Medical Notes Tab */}
-            <TabsContent value="notes">
-              <div className="space-y-6">
-                {canAddNotes && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <FileText className="h-5 w-5 mr-2" />
-                        إضافة ملاحظة طبية
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="noteContent">محتوى الملاحظة</Label>
-                        <Textarea
-                          id="noteContent"
-                          value={newNote.content}
-                          onChange={(e) => setNewNote({ ...newNote, content: e.target.value })}
-                          placeholder="Enter medical note..."
-                          rows={4}
-                        />
-                      </div>
-                      <Button onClick={handleAddNote}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        إضافة ملاحظة
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>الملاحظات الطبية</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {medicalNotes.map((note) => (
-                        <div key={note.noteId} className="p-4 border rounded-lg">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex items-center space-x-2">
-                              {note.role === 'doctor' ? (
-                                <Stethoscope className="h-4 w-4 text-blue-500" />
-                              ) : (
-                                <UserCheck className="h-4 w-4 text-green-500" />
-                              )}
-                              <span className="font-medium">{note.createdBy}</span>
-                              <Badge variant="outline">{note.role}</Badge>
-                            </div>
-                            <span className="text-sm text-muted-foreground">{note.createdAt}</span>
-                          </div>
-                          <p className="text-sm">{note.content}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>التكاملات الطبية</CardTitle>
-                    <CardDescription>
-                      التكاملات المرتبطة بهذا المريض من قبل الطبيب
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {medicalIntegrations.map((integration) => (
-                        <div key={integration.id} className="p-4 border rounded-lg">
-                          <div className="flex items-start justify-between mb-2">
-                            <div>
-                              <h3 className="font-medium">{integration.title}</h3>
-                              <p className="text-xs text-muted-foreground">بواسطة: {integration.createdBy}</p>
-                            </div>
-                            <Badge variant={integration.status === 'completed' ? 'default' : integration.status === 'in-progress' ? 'secondary' : 'outline'}>
-                              {integration.status}
-                            </Badge>
-                          </div>
-                          <p className="text-sm">{integration.description}</p>
-                          <p className="text-xs text-muted-foreground mt-2">{integration.createdAt}</p>
-                        </div>
-                      ))}
-                      {medicalIntegrations.length === 0 && (
-                        <p className="text-muted-foreground text-sm">لا توجد تكاملات طبية لهذا المريض حتى الآن.</p>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-
-            {/* Medical Reports Tab */}
-            <TabsContent value="reports">
-              <div className="space-y-6">
-                {canAddReports && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center">
-                        <FileText className="h-5 w-5 mr-2" />
-                        إضافة تقرير طبي
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="reportTitle">عنوان التقرير</Label>
-                        <Input
-                          id="reportTitle"
-                          value={newReport.title}
-                          onChange={(e) => setNewReport({ ...newReport, title: e.target.value })}
-                          placeholder="أدخل عنوان التقرير"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="reportContent">محتوى التقرير</Label>
-                        <Textarea
-                          id="reportContent"
-                          value={newReport.content}
-                          onChange={(e) => setNewReport({ ...newReport, content: e.target.value })}
-                          placeholder="أدخل محتوى التقرير بالتفصيل..."
-                          rows={6}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="recommendations">التوصيات</Label>
-                        <Textarea
-                          id="recommendations"
-                          value={newReport.recommendations}
-                          onChange={(e) => setNewReport({ ...newReport, recommendations: e.target.value })}
-                          placeholder="أدخل التوصيات الطبية..."
-                          rows={4}
-                        />
-                      </div>
-                      <Button onClick={handleAddReport}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        إضافة تقرير
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>التقارير الطبية</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {medicalReports.map((report) => (
-                        <div key={report.reportId} className="p-4 border rounded-lg">
-                          <div className="flex items-start justify-between mb-2">
-                            <h3 className="font-medium">{report.title}</h3>
-                            <span className="text-sm text-muted-foreground">{report.createdAt}</span>
-                          </div>
-                          <p className="text-sm mb-2">{report.content}</p>
-                          <div className="border-t pt-2">
-                            <p className="text-sm font-medium text-blue-600">التوصيات:</p>
-                            <p className="text-sm">{report.recommendations}</p>
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-2">بواسطة: {report.createdBy}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-
-            {/* Vital Signs Tab */}
-            <TabsContent value="vitals">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Heart className="h-5 w-5 mr-2" />
-                    العلامات الحيوية
-                  </CardTitle>
-                  <CardDescription>
-                    مراقبة العلامات الحيوية للمريض واتجاهاتها
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <Heart className="h-4 w-4 text-red-500" />
-                        <span className="text-sm font-medium">ضغط الدم</span>
-                      </div>
-                      <p className="text-2xl font-bold">120/80</p>
-                      <p className="text-xs text-muted-foreground">mmHg</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <Activity className="h-4 w-4 text-blue-500" />
-                        <span className="text-sm font-medium">معدل النبض</span>
-                      </div>
-                      <p className="text-2xl font-bold">72</p>
-                      <p className="text-xs text-muted-foreground">bpm</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <Activity className="h-4 w-4 text-green-500" />
-                        <span className="text-sm font-medium">سكر الدم</span>
-                      </div>
-                      <p className="text-2xl font-bold">95</p>
-                      <p className="text-xs text-muted-foreground">mg/dL</p>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <Activity className="h-4 w-4 text-purple-500" />
-                        <span className="text-sm font-medium">مستوى الأكسجين</span>
-                      </div>
-                      <p className="text-2xl font-bold">98</p>
-                      <p className="text-xs text-muted-foreground">%</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
         </div>
       </div>
+
     </div>
   );
 };
